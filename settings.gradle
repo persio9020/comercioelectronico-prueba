@@ -1,0 +1,2 @@
+rootProject.name = 'comercio-electronico'
+include 'dominio', 'aplicacion', 'infraestructura'

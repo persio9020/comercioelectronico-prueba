@@ -1,0 +1,36 @@
+plugins {
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
+}
+
+dependencies {
+    implementation project(':dominio')
+    implementation project(':aplicacion')
+
+    // API reactiva
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+
+    // Persistencia reactiva
+    implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
+    runtimeOnly 'io.asyncer:r2dbc-mysql:1.4.2'
+
+    // Validación de solicitudes
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+
+    // Seguridad y contraseñas (si ya las tienes configuradas)
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.security:spring-security-crypto'
+    implementation 'org.springframework.security:spring-security-crypto'
+
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+
+    // Pruebas existentes
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'io.projectreactor:reactor-test'
+}
+
+bootJar {
+    enabled = false
+}
