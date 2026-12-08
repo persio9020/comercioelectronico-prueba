@@ -36,12 +36,20 @@ public class ProductoR2dbcAdapter implements ProductoRepositorioPort {
 
     @Override
     public Mono<Producto> buscarPorSku(String sku) {
-        return db.sql(SELECT + " WHERE p.sku=:sku AND p.fecha_eliminacion_logica IS NULL").bind("sku", sku).map((r, m) -> map(r)).one();
+        // Se incluyen productos desactivados: el SKU es único en toda la tabla,
+        // incluso cuando el producto tiene eliminación lógica.
+        return db.sql(SELECT + " WHERE p.sku=:sku")
+                .bind("sku", sku)
+                .map((r, m) -> map(r))
+                .one();
     }
 
     @Override
     public Mono<Void> desactivar(Long id) {
-        return db.sql("UPDATE productos SET fecha_eliminacion_logica=CURRENT_TIMESTAMP(6),id_estado_producto=(SELECT id_estado_producto FROM estados_productos WHERE codigo='INACTIVO' LIMIT 1) WHERE id_producto=:id AND fecha_eliminacion_logica IS NULL").bind("id", id).fetch().rowsUpdated().flatMap(n -> n == 0 ? Mono.error(new NoSuchElementException("No existe el producto " + id)) : Mono.empty()).then();
+        return db.sql("UPDATE productos SET fecha_eliminacion_logica=CURRENT_TIMESTAMP(6),id_estado_producto=(SELECT id_estado_producto FROM estados_productos WHERE codigo='INACTIVO' LIMIT 1) WHERE id_producto=:id AND fecha_eliminacion_logica IS NULL").bind("id", id).fetch().rowsUpdated().flatMap(n -> n == 0
+                ? Mono.error(new co.com.comercioelectronico.dominio.excepcion.RecursoNoEncontradoException(
+                        "No existe un producto activo con identificador " + id + "."))
+                : Mono.empty()).then();
     }
 
     @Override
