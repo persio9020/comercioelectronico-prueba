@@ -1,0 +1,16 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: mysql-comercio-electronico
+    restart: unless-stopped
+    env_file:
+      - ./docker/.env
+    ports:
+      - "3306:3306"
+    volumes:
+      - datos_mysql_comercio:/var/lib/mysql
+    command:
+      - --default-time-zone=+00:00
+
+volumes:
+  datos_mysql_comercio:
