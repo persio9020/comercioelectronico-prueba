@@ -29,6 +29,9 @@ dependencies {
     // Pruebas existentes
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'io.projectreactor:reactor-test'
+
+    // Jackson
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.4'
 }
 
 bootJar {

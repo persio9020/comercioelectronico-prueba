@@ -35,8 +35,9 @@ public class ConfiguracionProductosInventario {
             MovimientoInventarioRepositorioPort movimientos,
             ProductoRepositorioPort productos,
             UsuarioResponsablePort usuarios,
+            AuditoriaInventarioPort auditoria,
             TransaccionPort transacciones) {
         return new GestionarInventario(
-                inventarios, movimientos, productos, usuarios, transacciones);
+                inventarios, movimientos, productos, usuarios, auditoria, transacciones);
     }
 }

@@ -4,6 +4,7 @@ import co.com.comercioelectronico.aplicacion.inventario.modelo.AjusteInventarioS
 import co.com.comercioelectronico.aplicacion.inventario.puerto.entrada.GestionarInventarioUseCase;
 import co.com.comercioelectronico.dominio.enumeracion.TipoMovimientoInventario;
 import co.com.comercioelectronico.dominio.modelo.Inventario;
+import co.com.comercioelectronico.dominio.modelo.MovimientoInventario;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -11,7 +12,10 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
+
+import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/api/v1/productos/{productoId}/inventario")
@@ -46,6 +50,11 @@ public class InventarioController {
         return inventario.ajustar(solicitud).map(InventarioResponse::desde);
     }
 
+    @GetMapping("/movimientos")
+    public Flux<MovimientoResponse> listarMovimientos(@PathVariable @Positive Long productoId) {
+        return inventario.listarMovimientos(productoId).map(MovimientoResponse::desde);
+    }
+
     public record AjusteRequest(
             @NotNull TipoMovimientoInventario tipoMovimiento,
             @NotNull @Positive Integer cantidad,
@@ -53,13 +62,41 @@ public class InventarioController {
 
     public record InventarioResponse(
             Long productoId, Integer stockActual, Integer stockReservado,
-            Integer stockDisponible, java.time.LocalDateTime fechaActualizacion) {
+            Integer stockDisponible, LocalDateTime fechaActualizacion) {
         static InventarioResponse desde(Inventario i) {
             int actual = i.getStockActual() == null ? 0 : i.getStockActual();
             int reservado = i.getStockReservado() == null ? 0 : i.getStockReservado();
             return new InventarioResponse(
                     i.getProducto() == null ? null : i.getProducto().getId(),
                     actual, reservado, actual - reservado, i.getFechaActualizacion());
+        }
+    }
+
+    public record MovimientoResponse(
+            Long id,
+            Long productoId,
+            Long usuarioResponsableId,
+            String tipoMovimiento,
+            Integer cantidad,
+            Integer stockFisicoAnterior,
+            Integer stockFisicoPosterior,
+            Integer stockReservadoAnterior,
+            Integer stockReservadoPosterior,
+            String motivo,
+            LocalDateTime fechaMovimiento) {
+        static MovimientoResponse desde(MovimientoInventario m) {
+            return new MovimientoResponse(
+                    m.getId(),
+                    m.getProducto() == null ? null : m.getProducto().getId(),
+                    m.getUsuarioResponsable() == null ? null : m.getUsuarioResponsable().getId(),
+                    m.getTipoMovimiento().name(),
+                    m.getCantidad(),
+                    m.getStockFisicoAnterior(),
+                    m.getStockFisicoPosterior(),
+                    m.getStockReservadoAnterior(),
+                    m.getStockReservadoPosterior(),
+                    m.getMotivo(),
+                    m.getFechaMovimiento());
         }
     }
 }

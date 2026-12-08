@@ -16,7 +16,23 @@ public class UsuarioResponsableR2dbcAdapter implements UsuarioResponsablePort {
 
     @Override
     public Mono<Usuario> buscarPorId(Long id) {
-        return db.sql("SELECT id_usuario,nombres,apellidos,correo_electronico FROM usuarios WHERE id_usuario=:id AND fecha_eliminacion_logica IS NULL")
-                .bind("id", id).map((r, m) -> Usuario.builder().id(r.get("id_usuario", Long.class)).nombre(r.get("nombres", String.class)).apellido(r.get("apellidos", String.class)).correoElectronico(r.get("correo_electronico", String.class)).build()).one().switchIfEmpty(Mono.error(new IllegalArgumentException("No existe el usuario responsable " + id)));
+        return db.sql("""
+                SELECT u.id_usuario, u.nombres, u.apellidos, u.correo_electronico
+                FROM usuarios u
+                JOIN estados_usuarios eu ON eu.id_estado_usuario = u.id_estado_usuario
+                WHERE u.id_usuario = :id
+                  AND u.fecha_eliminacion_logica IS NULL
+                  AND eu.codigo = 'ACTIVO'
+                """)
+                .bind("id", id)
+                .map((row, metadata) -> Usuario.builder()
+                        .id(row.get("id_usuario", Long.class))
+                        .nombre(row.get("nombres", String.class))
+                        .apellido(row.get("apellidos", String.class))
+                        .correoElectronico(row.get("correo_electronico", String.class))
+                        .build())
+                .one()
+                .switchIfEmpty(Mono.error(new IllegalArgumentException(
+                        "No existe un usuario responsable activo con identificador " + id)));
     }
 }
