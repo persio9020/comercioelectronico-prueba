@@ -1,8 +1,6 @@
-
 # Gradle
 .gradle/
 **/build/
-!gradle/wrapper/gradle-wrapper.jar
 
 # IntelliJ IDEA
 .idea/
@@ -10,20 +8,11 @@
 *.ipr
 *.iws
 
-# Archivos temporales
-*.log
-out/
-tmp/
-temp/
-
-# Variables de entorno y secretos
+# Variables de entorno
 .env
 .env.*
 !.env.example
 
-# Sistema operativo
-.DS_Store
-Thumbs.db
-
-# Configuración local
-*.local
+# Archivos temporales
+*.log
+out/
