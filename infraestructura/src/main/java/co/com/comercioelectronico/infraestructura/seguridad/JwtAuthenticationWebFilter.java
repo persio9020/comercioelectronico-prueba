@@ -55,7 +55,7 @@ public class JwtAuthenticationWebFilter implements WebFilter {
                     Long usuarioId = Long.valueOf(claims.getSubject());
                     return estadoUsuarioAdapter.estaActivo(usuarioId)
                             .flatMap(activo -> {
-                                if (!activo) {
+                                if (!Boolean.TRUE.equals(activo)) {
                                     return responderNoAutorizado(exchange);
                                 }
                                 UsernamePasswordAuthenticationToken authentication =

@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
-import java.util.List;
 
 /** Endpoints de solo lectura para los catálogos usados por el módulo de productos. */
 @RestController

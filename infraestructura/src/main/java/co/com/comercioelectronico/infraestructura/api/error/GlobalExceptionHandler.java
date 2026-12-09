@@ -13,11 +13,13 @@ import org.springframework.web.server.ServerWebInputException;
 import reactor.core.publisher.Mono;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
 
     @ExceptionHandler(RecursoNoEncontradoException.class)
     public Mono<ResponseEntity<ApiError>> noEncontrado(
@@ -76,7 +78,7 @@ public class GlobalExceptionHandler {
     private Mono<ResponseEntity<ApiError>> respuesta(
             HttpStatus status, String codigo, String mensaje,
             ServerWebExchange exchange, Map<String, String> detalles) {
-        ApiError body = new ApiError(OffsetDateTime.now(), status.value(), codigo,
+        ApiError body = new ApiError(OffsetDateTime.now(ZONA_HORARIA), status.value(), codigo,
                 mensaje == null ? status.getReasonPhrase() : mensaje,
                 exchange.getRequest().getPath().value(), detalles);
         return Mono.just(ResponseEntity.status(status).body(body));

@@ -4,7 +4,6 @@ import co.com.comercioelectronico.aplicacion.comun.puerto.salida.TransaccionPort
 import co.com.comercioelectronico.aplicacion.pedido.modelo.CrearPedidoSolicitud;
 import co.com.comercioelectronico.aplicacion.pedido.puerto.salida.PedidoRepositorioPort;
 import co.com.comercioelectronico.aplicacion.pedido.puerto.salida.SelectorPedidoAleatorioPort;
-import co.com.comercioelectronico.dominio.enumeracion.TipoMovimientoInventario;
 import co.com.comercioelectronico.dominio.excepcion.RecursoNoEncontradoException;
 import co.com.comercioelectronico.dominio.modelo.*;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -21,6 +20,17 @@ import java.util.*;
 
 @Repository
 public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
+    private static final String CLAVE_REGLA = "regla";
+    private static final String CLAVE_PORCENTAJE = "porcentaje";
+    private static final String CLAVE_BASE = "base";
+    private static final String CLAVE_VALOR = "valor";
+    private static final String CLAVE_ESTADO = "estado";
+    private static final String ESTADO_PENDIENTE = "PENDIENTE";
+    private static final String ESTADO_CONFIRMADA = "CONFIRMADA";
+    private static final String ESTADO_EN_PREPARACION = "EN_PREPARACION";
+    private static final String ESTADO_CANCELADA = "CANCELADA";
+
     private final DatabaseClient db;
     private final TransaccionPort tx;
     private final SelectorPedidoAleatorioPort selectorPedidoAleatorio;
@@ -41,6 +51,11 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
 
     private record CuotaDescuento(Long productoId, long centavosBase, long centavosAsignados,
                                   BigDecimal residuo) {
+    }
+
+    private record DatosMovimiento(Long usuarioId, Long ordenId, Long detalleId, String tipo,
+                                   int fisicoAntes, int fisicoDespues, int reservadoAntes,
+                                   int reservadoDespues, String motivo) {
     }
 
     @Override
@@ -94,11 +109,11 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
         return descuentosActivos().collectList().flatMap(reglas -> calcularDescuentos(clienteId, subtotal, reglas)
                 .flatMap(aplicados -> {
                     BigDecimal descuento = aplicados.stream()
-                            .map(a -> new BigDecimal(a.get("valor").toString()))
+                            .map(a -> new BigDecimal(a.get(CLAVE_VALOR).toString()))
                             .reduce(BigDecimal.ZERO, BigDecimal::add);
 
                     BigDecimal total = subtotal.subtract(descuento).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-                    String numero = "PED-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+                    String numero = "PED-" + LocalDateTime.now(ZONA_HORARIA).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
                     return db.sql("""
                                     INSERT INTO ordenes(numero_orden,id_usuario,id_estado_orden,
                                       destinatario_entrega,telefono_entrega,direccion_entrega,complemento_entrega,
@@ -119,7 +134,7 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                             .flatMap(n -> db.sql("SELECT id_orden FROM ordenes WHERE numero_orden=:numero")
                                     .bind("numero", numero).map((r, m) -> r.get("id_orden", Long.class)).one())
                             .flatMap(orderId -> guardarDetallesYReservar(orderId, clienteId, lineas, aplicados)
-                                    .then(guardarDescuentos(orderId, subtotal, aplicados))
+                                    .then(guardarDescuentos(orderId, aplicados))
                                     .then(auditar(clienteId, orderId, "CREACION_PEDIDO", Map.of(), Map.of(
                                             "numero", numero, "subtotal", subtotal, "descuento", descuento, "total", total)))
                                     .then(consultar(orderId, clienteId, false)));
@@ -136,63 +151,100 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                 r.get("tipo", String.class), r.get("porcentaje", BigDecimal.class))).all();
     }
 
-    private Mono<List<Map<String, Object>>> calcularDescuentos(Long clienteId, BigDecimal subtotal, List<Descuento> reglas) {
-        LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Bogota"));
-        // La promoción define la ventana global: sin fechas configuradas no se aplica ningún descuento.
+    private Mono<List<Map<String, Object>>> calcularDescuentos(
+            Long clienteId, BigDecimal subtotal, List<Descuento> reglas) {
+        LocalDateTime ahora = LocalDateTime.now(ZONA_HORARIA);
+        return consultarVentanaPromocional()
+                .flatMap(fechas -> ventanaPromocionalVigente(fechas, ahora)
+                        ? consultarYAplicarDescuentos(clienteId, subtotal, reglas)
+                        : Mono.<List<Map<String, Object>>>just(List.of()));
+    }
+
+    private Mono<LocalDateTime[]> consultarVentanaPromocional() {
         return db.sql("""
                         SELECT fecha_inicio,fecha_fin FROM reglas_descuento
                         WHERE codigo='PROMOCIONAL_10' AND activa=TRUE
-                        """).map((r, m) -> new LocalDateTime[]{r.get("fecha_inicio", LocalDateTime.class), r.get("fecha_fin", LocalDateTime.class)})
-                .one().defaultIfEmpty(new LocalDateTime[]{null, null})
-                .flatMap(fechas -> {
-                    if (fechas[0] == null || fechas[1] == null || ahora.isBefore(fechas[0]) || ahora.isAfter(fechas[1]))
-                        return Mono.<List<Map<String, Object>>>just(List.of());
-                    Descuento promo = reglas.stream().filter(x -> "PROMOCIONAL".equals(x.tipo())).findFirst().orElse(null);
-                    Descuento random = reglas.stream().filter(x -> "ALEATORIO".equals(x.tipo())).findFirst().orElse(null);
-                    Descuento frecuente = reglas.stream().filter(x -> "CLIENTE_FRECUENTE".equals(x.tipo())).findFirst().orElse(null);
-                    return db.sql("SELECT CAST(valor AS UNSIGNED) minimo FROM configuraciones_sistema WHERE clave='CLIENTE_FRECUENTE_MINIMO_ORDENES'")
-                            .map((r, m) -> r.get("minimo", Long.class)).one().defaultIfEmpty(5L)
-                            .flatMap(minimo -> db.sql("""
-                                            SELECT COUNT(*) cantidad FROM ordenes o
-                                            JOIN estados_ordenes e ON e.id_estado_orden=o.id_estado_orden
-                                            WHERE o.id_usuario=:cliente AND e.codigo='COMPLETADA'
-                                            """).bind("cliente", clienteId).map((r, m) -> r.get("cantidad", Long.class)).one().defaultIfEmpty(0L)
-                                    .map(completadas -> {
-                                        List<Map<String, Object>> resultado = new ArrayList<>();
+                        """)
+                .map((r, m) -> new LocalDateTime[]{
+                        r.get("fecha_inicio", LocalDateTime.class),
+                        r.get("fecha_fin", LocalDateTime.class)})
+                .one()
+                .defaultIfEmpty(new LocalDateTime[]{null, null});
+    }
 
-                                        // Cada pedido dentro de la ventana tiene un 50 % de probabilidad
-                                        // de recibir el descuento aleatorio del 50 %. Los demás reciben el 10 %.
-                                        boolean seleccionadoAleatoriamente = random != null
-                                                && (promo == null || selectorPedidoAleatorio.seleccionarPedidoConDescuentoAleatorio());
-                                        Descuento elegido = seleccionadoAleatoriamente ? random : promo;
+    private boolean ventanaPromocionalVigente(LocalDateTime[] fechas, LocalDateTime ahora) {
+        return fechas[0] != null && fechas[1] != null
+                && !ahora.isBefore(fechas[0]) && !ahora.isAfter(fechas[1]);
+    }
 
-                                        BigDecimal baseRestante = subtotal;
-                                        if (elegido != null) {
-                                            agregarDescuento(resultado, elegido, baseRestante);
-                                            BigDecimal descuentoPrincipal = (BigDecimal) resultado
-                                                    .get(resultado.size() - 1).get("valor");
-                                            baseRestante = baseRestante.subtract(descuentoPrincipal)
-                                                    .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
-                                        }
+    private Mono<List<Map<String, Object>>> consultarYAplicarDescuentos(
+            Long clienteId, BigDecimal subtotal, List<Descuento> reglas) {
+        Descuento promocional = buscarRegla(reglas, "PROMOCIONAL");
+        Descuento aleatorio = buscarRegla(reglas, "ALEATORIO");
+        Descuento frecuente = buscarRegla(reglas, "CLIENTE_FRECUENTE");
 
-                                        // El 5 % frecuente es adicional y se calcula sobre el saldo
-                                        // posterior al descuento principal, no sobre el subtotal original.
-                                        if (completadas >= minimo && frecuente != null && baseRestante.signum() > 0) {
-                                            agregarDescuento(resultado, frecuente, baseRestante);
-                                        }
-                                        return resultado;
-                                    }));
-                });
+        return consultarMinimoOrdenesFrecuentes()
+                .flatMap(minimo -> consultarOrdenesCompletadas(clienteId)
+                        .map(completadas -> construirDescuentos(
+                                subtotal, promocional, aleatorio, frecuente, completadas, minimo)));
+    }
+
+    private Descuento buscarRegla(List<Descuento> reglas, String tipo) {
+        return reglas.stream().filter(regla -> tipo.equals(regla.tipo())).findFirst().orElse(null);
+    }
+
+    private Mono<Long> consultarMinimoOrdenesFrecuentes() {
+        return db.sql("""
+                        SELECT CAST(valor AS UNSIGNED) minimo
+                        FROM configuraciones_sistema
+                        WHERE clave='CLIENTE_FRECUENTE_MINIMO_ORDENES'
+                        """)
+                .map((r, m) -> r.get("minimo", Long.class))
+                .one()
+                .defaultIfEmpty(5L);
+    }
+
+    private Mono<Long> consultarOrdenesCompletadas(Long clienteId) {
+        return db.sql("""
+                        SELECT COUNT(*) cantidad FROM ordenes o
+                        JOIN estados_ordenes e ON e.id_estado_orden=o.id_estado_orden
+                        WHERE o.id_usuario=:cliente AND e.codigo='COMPLETADA'
+                        """)
+                .bind("cliente", clienteId)
+                .map((r, m) -> r.get("cantidad", Long.class))
+                .one()
+                .defaultIfEmpty(0L);
+    }
+
+    private List<Map<String, Object>> construirDescuentos(
+            BigDecimal subtotal, Descuento promocional, Descuento aleatorio,
+            Descuento frecuente, Long completadas, Long minimo) {
+        List<Map<String, Object>> resultado = new ArrayList<>();
+        boolean seleccionadoAleatoriamente = aleatorio != null
+                && (promocional == null || selectorPedidoAleatorio.seleccionarPedidoConDescuentoAleatorio());
+        Descuento elegido = seleccionadoAleatoriamente ? aleatorio : promocional;
+
+        BigDecimal baseRestante = subtotal;
+        if (elegido != null) {
+            agregarDescuento(resultado, elegido, baseRestante);
+            BigDecimal descuentoPrincipal = (BigDecimal) resultado.get(resultado.size() - 1).get(CLAVE_VALOR);
+            baseRestante = baseRestante.subtract(descuentoPrincipal)
+                    .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+        }
+        if (completadas >= minimo && frecuente != null && baseRestante.signum() > 0) {
+            agregarDescuento(resultado, frecuente, baseRestante);
+        }
+        return resultado;
     }
 
     private void agregarDescuento(List<Map<String, Object>> lista, Descuento regla, BigDecimal base) {
         BigDecimal porcentaje = regla.porcentaje().min(new BigDecimal("100"));
         BigDecimal valor = base.multiply(porcentaje).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("regla", regla);
-        m.put("porcentaje", porcentaje);
-        m.put("base", base);
-        m.put("valor", valor);
+        m.put(CLAVE_REGLA, regla);
+        m.put(CLAVE_PORCENTAJE, porcentaje);
+        m.put(CLAVE_BASE, base);
+        m.put(CLAVE_VALOR, valor);
         lista.add(m);
     }
 
@@ -201,7 +253,7 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                 .map(l -> l.precio().multiply(BigDecimal.valueOf(l.cantidad())).setScale(2, RoundingMode.HALF_UP))
                 .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
         BigDecimal descuentoPedido = descuentos.stream()
-                .map(d -> (BigDecimal) d.get("valor"))
+                .map(d -> (BigDecimal) d.get(CLAVE_VALOR))
                 .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
         Map<Long, BigDecimal> descuentosPorProducto = distribuirDescuentoPorLinea(
                 lineas, subtotalPedido, descuentoPedido);
@@ -225,8 +277,9 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                                     WHERE id_producto=:producto AND stock_actual-stock_reservado>=:cantidad
                                     """).bind("cantidad", l.cantidad()).bind("producto", l.productoId()).fetch().rowsUpdated()
                             .flatMap(n -> n == 1 ? Mono.empty() : Mono.error(new IllegalArgumentException("Stock insuficiente concurrente")))
-                            .then(insertarMovimiento(l, clienteId, orderId, detalleId, "RESERVA", l.stockAntes(), l.stockAntes(),
-                                    l.stockReservado(), l.stockReservado() + l.cantidad(), "Reserva por pedido " + orderId)));
+                            .then(insertarMovimiento(l, new DatosMovimiento(clienteId, orderId, detalleId, "RESERVA",
+                                    l.stockAntes(), l.stockAntes(), l.stockReservado(),
+                                    l.stockReservado() + l.cantidad(), "Reserva por pedido " + orderId))));
         }).then();
     }
 
@@ -238,23 +291,38 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
      */
     private Map<Long, BigDecimal> distribuirDescuentoPorLinea(
             List<Linea> lineas, BigDecimal subtotalPedido, BigDecimal descuentoPedido) {
+        Map<Long, BigDecimal> resultado = inicializarDescuentosPorProducto(lineas);
+        long subtotalCentavos = subtotalPedido.movePointRight(2).longValueExact();
+        long descuentoCentavos = descuentoPedido.movePointRight(2).longValueExact();
 
+        if (subtotalCentavos <= 0 || descuentoCentavos <= 0) {
+            return resultado;
+        }
+        validarDescuentoNoSuperiorAlSubtotal(descuentoCentavos, subtotalCentavos);
+
+        List<CuotaDescuento> cuotas = calcularCuotasDescuento(
+                lineas, subtotalCentavos, descuentoCentavos);
+        asignarCentavosRestantes(cuotas, descuentoCentavos, resultado);
+        return resultado;
+    }
+
+    private Map<Long, BigDecimal> inicializarDescuentosPorProducto(List<Linea> lineas) {
         Map<Long, BigDecimal> resultado = new LinkedHashMap<>();
         for (Linea linea : lineas) {
             resultado.put(linea.productoId(), BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
         }
+        return resultado;
+    }
 
-        long subtotalCentavos = subtotalPedido.movePointRight(2).longValueExact();
-        long descuentoCentavos = descuentoPedido.movePointRight(2).longValueExact();
-        if (subtotalCentavos <= 0 || descuentoCentavos <= 0) {
-            return resultado;
-        }
+    private void validarDescuentoNoSuperiorAlSubtotal(long descuentoCentavos, long subtotalCentavos) {
         if (descuentoCentavos > subtotalCentavos) {
             throw new IllegalArgumentException("El descuento de la orden no puede superar el subtotal");
         }
+    }
 
+    private List<CuotaDescuento> calcularCuotasDescuento(
+            List<Linea> lineas, long subtotalCentavos, long descuentoCentavos) {
         List<CuotaDescuento> cuotas = new ArrayList<>();
-        long centavosAsignados = 0;
         for (Linea linea : lineas) {
             BigDecimal subtotalLinea = linea.precio().multiply(BigDecimal.valueOf(linea.cantidad()))
                     .setScale(2, RoundingMode.HALF_UP);
@@ -265,46 +333,42 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
             long cuotaEntera = cuotaExacta.setScale(0, RoundingMode.DOWN).longValueExact();
             BigDecimal residuo = cuotaExacta.subtract(BigDecimal.valueOf(cuotaEntera));
             cuotas.add(new CuotaDescuento(linea.productoId(), baseCentavos, cuotaEntera, residuo));
-            centavosAsignados += cuotaEntera;
         }
+        return cuotas;
+    }
 
+    private void asignarCentavosRestantes(
+            List<CuotaDescuento> cuotas, long descuentoCentavos,
+            Map<Long, BigDecimal> resultado) {
+        long centavosAsignados = cuotas.stream()
+                .mapToLong(CuotaDescuento::centavosAsignados)
+                .sum();
         long centavosPendientes = descuentoCentavos - centavosAsignados;
+
+        Map<Long, Long> asignacionFinal = new HashMap<>();
+        cuotas.forEach(cuota -> asignacionFinal.put(
+                cuota.productoId(), cuota.centavosAsignados()));
         List<CuotaDescuento> ordenadas = cuotas.stream()
                 .sorted(Comparator.comparing(CuotaDescuento::residuo).reversed())
                 .toList();
-        Map<Long, Long> asignacionFinal = new HashMap<>();
-        cuotas.forEach(c -> asignacionFinal.put(c.productoId(), c.centavosAsignados()));
 
         for (int i = 0; i < centavosPendientes; i++) {
             CuotaDescuento cuota = ordenadas.get(i);
             asignacionFinal.compute(cuota.productoId(), (id, actual) -> actual + 1);
         }
-
         asignacionFinal.forEach((productoId, centavos) ->
-                resultado.put(productoId, BigDecimal.valueOf(centavos).movePointLeft(2).setScale(2)));
-        return resultado;
+                resultado.put(productoId, BigDecimal.valueOf(centavos)
+                        .movePointLeft(2).setScale(2, RoundingMode.HALF_UP)));
     }
 
-    private Mono<Void> insertarMovimiento(
-            Linea l,
-            Long user,
-            Long order,
-            Long detail,
-            String tipo,
-            int fisicoAntes,
-            int fisicoDespues,
-            int reservadoAntes,
-            int reservadoDespues,
-            String motivo) {
-
-        int cantidad = switch (tipo) {
-            case "ENTRADA", "SALIDA",
-                 "AJUSTE_POSITIVO", "AJUSTE_NEGATIVO" -> Math.abs(fisicoDespues - fisicoAntes);
-
-            case "RESERVA", "LIBERACION" -> Math.abs(reservadoDespues - reservadoAntes);
-
+    private Mono<Void> insertarMovimiento(Linea linea, DatosMovimiento datos) {
+        int cantidad = switch (datos.tipo()) {
+            case "ENTRADA", "SALIDA", "AJUSTE_POSITIVO", "AJUSTE_NEGATIVO" ->
+                    Math.abs(datos.fisicoDespues() - datos.fisicoAntes());
+            case "RESERVA", "LIBERACION" ->
+                    Math.abs(datos.reservadoDespues() - datos.reservadoAntes());
             default -> throw new IllegalArgumentException(
-                    "Tipo de movimiento no soportado: " + tipo);
+                    "Tipo de movimiento no soportado: " + datos.tipo());
         };
 
         if (cantidad <= 0) {
@@ -314,59 +378,39 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
 
         return db.sql("""
                         INSERT INTO movimientos_inventario(
-                            id_producto,
-                            id_usuario,
-                            id_orden,
-                            id_detalle_orden,
-                            tipo_movimiento,
-                            cantidad,
-                            stock_fisico_anterior,
-                            stock_fisico_posterior,
-                            stock_reservado_anterior,
-                            stock_reservado_posterior,
-                            motivo
+                            id_producto, id_usuario, id_orden, id_detalle_orden, tipo_movimiento,
+                            cantidad, stock_fisico_anterior, stock_fisico_posterior,
+                            stock_reservado_anterior, stock_reservado_posterior, motivo
                         )
-                        VALUES(
-                            :producto,
-                            :usuario,
-                            :orden,
-                            :detalle,
-                            :tipo,
-                            :cantidad,
-                            :fa,
-                            :fd,
-                            :ra,
-                            :rd,
-                            :motivo
-                        )
+                        VALUES(:producto, :usuario, :orden, :detalle, :tipo, :cantidad,
+                               :fa, :fd, :ra, :rd, :motivo)
                         """)
-                .bind("producto", l.productoId())
-                .bind("usuario", user)
-                .bind("orden", order)
-                .bind("detalle", detail)
-                .bind("tipo", tipo)
+                .bind("producto", linea.productoId())
+                .bind("usuario", datos.usuarioId())
+                .bind("orden", datos.ordenId())
+                .bind("detalle", datos.detalleId())
+                .bind("tipo", datos.tipo())
                 .bind("cantidad", cantidad)
-                .bind("fa", fisicoAntes)
-                .bind("fd", fisicoDespues)
-                .bind("ra", reservadoAntes)
-                .bind("rd", reservadoDespues)
-                .bind("motivo", motivo)
+                .bind("fa", datos.fisicoAntes())
+                .bind("fd", datos.fisicoDespues())
+                .bind("ra", datos.reservadoAntes())
+                .bind("rd", datos.reservadoDespues())
+                .bind("motivo", datos.motivo())
                 .fetch()
                 .rowsUpdated()
                 .then();
     }
 
-
-    private Mono<Void> guardarDescuentos(Long order, BigDecimal subtotal, List<Map<String, Object>> descuentos) {
+    private Mono<Void> guardarDescuentos(Long order, List<Map<String, Object>> descuentos) {
         return Flux.fromIterable(descuentos).concatMap(d -> {
-            Descuento r = (Descuento) d.get("regla");
+            Descuento r = (Descuento) d.get(CLAVE_REGLA);
             return db.sql("""
                             INSERT INTO descuentos_orden(id_orden,id_regla_descuento,codigo_regla_snapshot,
                              nombre_regla_snapshot,tipo_descuento_snapshot,porcentaje_aplicado,base_calculo,valor_descontado)
                             VALUES(:orden,:regla,:codigo,:nombre,:tipo,:porcentaje,:base,:valor)
                             """).bind("orden", order).bind("regla", r.id()).bind("codigo", r.codigo()).bind("nombre", r.nombre())
-                    .bind("tipo", r.tipo()).bind("porcentaje", d.get("porcentaje")).bind("base", d.get("base"))
-                    .bind("valor", d.get("valor")).fetch().rowsUpdated();
+                    .bind("tipo", r.tipo()).bind("porcentaje", d.get(CLAVE_PORCENTAJE)).bind("base", d.get(CLAVE_BASE))
+                    .bind("valor", d.get(CLAVE_VALOR)).fetch().rowsUpdated();
         }).then();
     }
 
@@ -431,11 +475,11 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
     @Override
     public Mono<Orden> confirmar(Long id, Long actor, boolean admin) {
         return tx.ejecutar(() -> obtenerEstado(id, actor, admin).flatMap(o -> {
-            if (!"PENDIENTE".equals(o.getEstado().getCodigo()))
+            if (!ESTADO_PENDIENTE.equals(o.getEstado().getCodigo()))
                 return Mono.error(new IllegalArgumentException("Solo se pueden confirmar pedidos pendientes"));
             return consumirReservas(id, actor)
-                    .then(actualizarEstado(id, "CONFIRMADA", "fecha_confirmacion"))
-                    .then(auditar(actor, id, "CONFIRMACION_PEDIDO", Map.of("estado", "PENDIENTE"), Map.of("estado", "CONFIRMADA")))
+                    .then(actualizarEstado(id, ESTADO_CONFIRMADA, "fecha_confirmacion"))
+                    .then(auditar(actor, id, "CONFIRMACION_PEDIDO", Map.of(CLAVE_ESTADO, ESTADO_PENDIENTE), Map.of(CLAVE_ESTADO, ESTADO_CONFIRMADA)))
                     .then(consultar(id, actor, admin));
         }));
     }
@@ -445,13 +489,13 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
         return tx.ejecutar(() -> obtenerEstado(id, actor, admin)
                 .flatMap(o -> {
                     String actual = o.getEstado().getCodigo();
-                    if (!Set.of("PENDIENTE", "CONFIRMADA").contains(actual))
+                    if (!Set.of(ESTADO_PENDIENTE, ESTADO_CONFIRMADA).contains(actual))
                         return Mono.error(new IllegalArgumentException("Solo se pueden cancelar pedidos pendientes o confirmados"));
                     Mono<Void> reversar = "PENDIENTE".equals(actual)
                             ? liberarReservas(id, actor)
                             : reingresarStockConfirmado(id, actor);
-                    return reversar.then(actualizarEstado(id, "CANCELADA", "fecha_cancelacion"))
-                            .then(auditar(actor, id, "CANCELACION_PEDIDO", Map.of("estado", actual), Map.of("estado", "CANCELADA")))
+                    return reversar.then(actualizarEstado(id, ESTADO_CANCELADA, "fecha_cancelacion"))
+                            .then(auditar(actor, id, "CANCELACION_PEDIDO", Map.of(CLAVE_ESTADO, actual), Map.of(CLAVE_ESTADO, ESTADO_CANCELADA)))
                             .then(consultar(id, actor, admin));
                 }));
     }
@@ -459,17 +503,17 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
     @Override
     public Mono<Orden> completar(Long id, Long actor, boolean admin) {
         return tx.ejecutar(() -> obtenerEstado(id, actor, admin).flatMap(o -> {
-            if (!"EN_PREPARACION".equals(o.getEstado().getCodigo()))
+            if (!ESTADO_EN_PREPARACION.equals(o.getEstado().getCodigo()))
                 return Mono.error(new IllegalArgumentException("El pedido debe estar EN_PREPARACION para completarse"));
             return actualizarEstado(id, "COMPLETADA", "fecha_completada")
-                    .then(auditar(actor, id, "COMPLETAR_PEDIDO", Map.of("estado", "EN_PREPARACION"), Map.of("estado", "COMPLETADA")))
+                    .then(auditar(actor, id, "COMPLETAR_PEDIDO", Map.of(CLAVE_ESTADO, ESTADO_EN_PREPARACION), Map.of(CLAVE_ESTADO, "COMPLETADA")))
                     .then(consultar(id, actor, admin));
         }));
     }
 
     @Override
     public Mono<Orden> preparar(Long id, Long actor, boolean admin) {
-        return cambiarEstado(id, actor, admin, "CONFIRMADA", "EN_PREPARACION", "PREPARAR_PEDIDO");
+        return cambiarEstado(id, actor, admin, ESTADO_CONFIRMADA, ESTADO_EN_PREPARACION, "PREPARAR_PEDIDO");
     }
 
     private Mono<Orden> cambiarEstado(Long id, Long actor, boolean admin, String esperado, String nuevo, String accion) {
@@ -509,9 +553,9 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                                 UPDATE inventarios SET stock_actual=stock_actual+:cantidad
                                 WHERE id_producto=:producto
                                 """).bind("cantidad", l.cantidad()).bind("producto", l.productoId()).fetch().rowsUpdated()
-                        .then(insertarMovimiento(l, actor, order, l.detalleId(), "ENTRADA",
-                                l.stockAntes(), l.stockAntes() + l.cantidad(), l.stockReservado(), l.stockReservado(),
-                                "Reingreso por cancelación de pedido confirmado " + order)))
+                        .then(insertarMovimiento(l, new DatosMovimiento(actor, order, l.detalleId(), "ENTRADA",
+                                l.stockAntes(), l.stockAntes() + l.cantidad(), l.stockReservado(),
+                                l.stockReservado(), "Reingreso por cancelación de pedido confirmado " + order))))
                 .then();
     }
 
@@ -538,10 +582,10 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                                         stock_reservado=stock_reservado-:cantidad
                                     WHERE id_producto=:producto
                                     """).bind("cantidad", l.cantidad()).bind("producto", l.productoId()).fetch().rowsUpdated()
-                            .then(insertarMovimiento(l, actor, order, l.detalleId(), "SALIDA",
+                            .then(insertarMovimiento(l, new DatosMovimiento(actor, order, l.detalleId(), "SALIDA",
                                     l.stockAntes(), l.stockAntes() - l.cantidad(),
                                     l.stockReservado(), l.stockReservado() - l.cantidad(),
-                                    "Consumo de reserva por confirmación de pedido " + order));
+                                    "Consumo de reserva por confirmación de pedido " + order)));
                 }).then();
     }
 
@@ -560,7 +604,9 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                         return Mono.error(new IllegalStateException("La reserva del pedido no es consistente"));
                     return db.sql("UPDATE inventarios SET stock_reservado=stock_reservado-:c WHERE id_producto=:p")
                             .bind("c", c).bind("p", p).fetch().rowsUpdated()
-                            .then(insertarMovimiento(new Linea(p, c, "", "", BigDecimal.ZERO, null, fis, res), actor, order, d, "LIBERACION", fis, fis, res, res - c, "Liberación por cancelación de pedido " + order));
+                            .then(insertarMovimiento(new Linea(p, c, "", "", BigDecimal.ZERO, null, fis, res),
+                            new DatosMovimiento(actor, order, d, "LIBERACION", fis, fis, res, res - c,
+                                    "Liberación por cancelación de pedido " + order)));
                 }).then();
     }
 

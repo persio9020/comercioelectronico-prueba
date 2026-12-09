@@ -9,12 +9,14 @@ import co.com.comercioelectronico.aplicacion.comun.puerto.salida.AuditoriaPort;
 import co.com.comercioelectronico.dominio.excepcion.ReglaNegocioException;
 import co.com.comercioelectronico.dominio.modelo.*;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class RegistrarUsuario implements RegistrarUsuarioUseCase {
-    private static final Pattern CORREO = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
+    private static final Pattern CORREO = Pattern.compile("^[^\\s@]++@[^\\s@.]++(?:\\.[^\\s@.]++)+$");
     private static final Pattern CONTRASENA = Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d).{8,}$");
 
     private final UsuarioRepositorioPort usuarios;
@@ -48,7 +50,7 @@ public class RegistrarUsuario implements RegistrarUsuarioUseCase {
         Rol rolCliente = roles.buscarPorNombre("CLIENTE")
                 .orElseThrow(() -> new ReglaNegocioException("No existe el rol CLIENTE."));
 
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(ZONA_HORARIA);
         Usuario nuevo = Usuario.builder()
                 .nombre(solicitud.nombre().trim())
                 .apellido(solicitud.apellido().trim())
@@ -74,8 +76,8 @@ public class RegistrarUsuario implements RegistrarUsuarioUseCase {
                 !CORREO.matcher(solicitud.correoElectronico().trim()).matches()) {
             throw new ReglaNegocioException("El correo electrónico no tiene un formato válido.");
         }
-        if (solicitud.contrasena() == null ||
-                !CONTRASENA.matcher(solicitud.contrasena()).matches()) {
+        if (solicitud.contrasena() == null
+                || !CONTRASENA.matcher(solicitud.contrasena()).matches()) {
             throw new ReglaNegocioException(
                     "La contraseña debe tener al menos 8 caracteres, una letra y un número.");
         }

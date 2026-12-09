@@ -96,14 +96,21 @@ public class PedidoController {
                                  LocalDateTime fechaCreacion, LocalDateTime fechaActualizacion,
                                  List<DetalleResponse> detalles) {
         static PedidoResponse desde(Orden o) {
-            List<DetalleResponse> ds = o.getDetalles() == null ? List.of() : o.getDetalles().stream().map(d ->
-                    new DetalleResponse(d.getId(), d.getProducto() == null ? null : d.getProducto().getId(),
-                            d.getSkuProducto(), d.getNombreProducto(), d.getCantidad(), d.getPrecioUnitario(),
-                            d.getSubtotal(), d.getTotal())).toList();
-            return new PedidoResponse(o.getId(), o.getNumero(), o.getEstado() == null ? null : o.getEstado().getCodigo(),
+            List<DetalleResponse> ds = o.getDetalles() == null
+                    ? List.of()
+                    : o.getDetalles().stream().map(PedidoResponse::mapearDetalle).toList();
+            String codigoEstado = o.getEstado() == null ? null : o.getEstado().getCodigo();
+            return new PedidoResponse(o.getId(), o.getNumero(), codigoEstado,
                     o.getCliente() == null ? null : o.getCliente().getId(), o.getNombreDestinatario(), o.getDireccionEntrega(),
                     o.getCiudadEntrega(), o.getDepartamentoEntrega(), o.getSubtotal(), o.getDescuentoTotal(), o.getTotal(),
                     o.getFechaCreacion(), o.getFechaActualizacion(), ds);
+        }
+
+        private static DetalleResponse mapearDetalle(co.com.comercioelectronico.dominio.modelo.DetalleOrden detalle) {
+            Long productoId = detalle.getProducto() == null ? null : detalle.getProducto().getId();
+            return new DetalleResponse(detalle.getId(), productoId, detalle.getSkuProducto(),
+                    detalle.getNombreProducto(), detalle.getCantidad(), detalle.getPrecioUnitario(),
+                    detalle.getSubtotal(), detalle.getTotal());
         }
     }
 

@@ -1,6 +1,5 @@
 package co.com.comercioelectronico.aplicacion.usuario.caso_uso;
 
-import co.com.comercioelectronico.aplicacion.comun.puerto.salida.AuditoriaPort;
 import co.com.comercioelectronico.aplicacion.soporte.SoportePruebas.*;
 import co.com.comercioelectronico.aplicacion.soporte.SoportePruebas;
 import co.com.comercioelectronico.aplicacion.usuario.modelo.*;
@@ -44,34 +43,34 @@ class RegistrarUsuarioTest {
         assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(null));
     }
     @Test void rechazaNombreVacio() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new RegistroUsuario(" ", "Pérez", "a@b.com", "Clave123")));
+        RegistroUsuario solicitud = new RegistroUsuario(" ", "Pérez", "a@b.com", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(solicitud));
     }
     @Test void rechazaApellidoVacio() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new RegistroUsuario("Ana", " ", "a@b.com", "Clave123")));
+        RegistroUsuario solicitud = new RegistroUsuario("Ana", " ", "a@b.com", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(solicitud));
     }
     @Test void rechazaCorreoInvalido() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new RegistroUsuario("Ana", "Pérez", "correo-invalido", "Clave123")));
+        RegistroUsuario solicitud = new RegistroUsuario("Ana", "Pérez", "correo-invalido", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(solicitud));
     }
     @Test void rechazaContrasenaDebil() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new RegistroUsuario("Ana", "Pérez", "a@b.com", "1234567")));
+        RegistroUsuario solicitud = new RegistroUsuario("Ana", "Pérez", "a@b.com", "1234567");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(solicitud));
     }
     @Test void rechazaCorreoDuplicado() {
         usuarios.correoExisteForzado = true;
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new RegistroUsuario("Ana", "Pérez", "a@b.com", "Clave123")));
+        RegistroUsuario solicitud = new RegistroUsuario("Ana", "Pérez", "a@b.com", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(solicitud));
     }
     @Test void fallaSiNoExisteEstadoActivo() {
         estados.datos.clear();
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new RegistroUsuario("Ana", "Pérez", "a@b.com", "Clave123")));
+        RegistroUsuario solicitud = new RegistroUsuario("Ana", "Pérez", "a@b.com", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(solicitud));
     }
     @Test void fallaSiNoExisteRolCliente() {
         roles.datos.clear();
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new RegistroUsuario("Ana", "Pérez", "a@b.com", "Clave123")));
+        RegistroUsuario solicitud = new RegistroUsuario("Ana", "Pérez", "a@b.com", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(solicitud));
     }
 }

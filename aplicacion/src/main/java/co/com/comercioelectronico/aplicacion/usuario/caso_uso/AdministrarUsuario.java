@@ -11,12 +11,14 @@ import co.com.comercioelectronico.dominio.modelo.*;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.Locale;
 
 public class AdministrarUsuario implements AdministrarUsuarioUseCase {
     private static final String ENTIDAD_USUARIO = "USUARIO";
     private static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
     private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
+    private static final Pattern PATRON_CORREO = Pattern.compile("^[^\\s@]++@[^\\s@.]++(?:\\.[^\\s@.]++)+$");
     private final UsuarioRepositorioPort usuarios;
     private final RolRepositorioPort roles;
     private final EstadoUsuarioRepositorioPort estados;
@@ -56,7 +58,7 @@ public class AdministrarUsuario implements AdministrarUsuarioUseCase {
 
         Usuario usuario = obtenerUsuario(usuarioId);
         String nuevoCorreo = solicitud.correoElectronico().trim().toLowerCase(Locale.ROOT);
-        if (!nuevoCorreo.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+        if (!PATRON_CORREO.matcher(nuevoCorreo).matches()) {
             throw new ReglaNegocioException("El correo electrónico no tiene un formato válido.");
         }
         if (!nuevoCorreo.equalsIgnoreCase(usuario.getCorreoElectronico())

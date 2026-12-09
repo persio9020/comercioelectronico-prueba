@@ -4,7 +4,6 @@ import co.com.comercioelectronico.aplicacion.autenticacion.modelo.CredencialesAc
 import co.com.comercioelectronico.aplicacion.soporte.SoportePruebas.*;
 import co.com.comercioelectronico.aplicacion.soporte.SoportePruebas;
 import co.com.comercioelectronico.dominio.excepcion.ReglaNegocioException;
-import co.com.comercioelectronico.dominio.modelo.Rol;
 import co.com.comercioelectronico.dominio.modelo.Usuario;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,27 +39,27 @@ class AutenticarUsuarioTest {
         assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(null));
     }
     @Test void rechazaCorreoVacio() {
-        assertThrows(ReglaNegocioException.class,
-                () -> casoUso.ejecutar(new CredencialesAcceso(" ", "Clave123")));
+        CredencialesAcceso credenciales = new CredencialesAcceso(" ", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
     }
     @Test void rechazaUsuarioInexistente() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new CredencialesAcceso("otro@correo.com", "Clave123")));
+        CredencialesAcceso credenciales = new CredencialesAcceso("otro@correo.com", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
     }
     @Test void rechazaContrasenaIncorrecta() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new CredencialesAcceso("ana@correo.com", "Incorrecta123")));
+        CredencialesAcceso credenciales = new CredencialesAcceso("ana@correo.com", "Incorrecta123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
     }
     @Test void rechazaUsuarioInactivo() {
         Usuario inactivo = SoportePruebas.usuario(11L, "inactivo@correo.com", "INACTIVO",
                 List.of(SoportePruebas.rol("CLIENTE")), "HASH-Clave123");
         usuarios.guardar(inactivo);
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new CredencialesAcceso("inactivo@correo.com", "Clave123")));
+        CredencialesAcceso credenciales = new CredencialesAcceso("inactivo@correo.com", "Clave123");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
     }
     @Test void noGeneraTokenCuandoFallaAutenticacion() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(
-                new CredencialesAcceso("ana@correo.com", "incorrecta")));
+        CredencialesAcceso credenciales = new CredencialesAcceso("ana@correo.com", "incorrecta");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
         assertEquals(0, tokens.cantidad);
         assertEquals(0, auditoria.cantidad);
     }

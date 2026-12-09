@@ -24,6 +24,8 @@ import java.util.Objects;
 
 public class GestionarInventario implements GestionarInventarioUseCase {
     private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
+    private static final String PRODUCTO_ACTIVO_NO_ENCONTRADO =
+            "No existe un producto activo con identificador ";
     private final InventarioRepositorioPort inventarios;
     private final MovimientoInventarioRepositorioPort movimientos;
     private final ProductoRepositorioPort productos;
@@ -53,7 +55,7 @@ public class GestionarInventario implements GestionarInventarioUseCase {
         }
         return productos.buscarPorId(productoId)
                 .switchIfEmpty(Mono.error(new RecursoNoEncontradoException(
-                        "No existe un producto activo con identificador " + productoId)))
+                        PRODUCTO_ACTIVO_NO_ENCONTRADO + productoId)))
                 .then(inventarios.buscarPorProducto(productoId)
                         .switchIfEmpty(Mono.error(new RecursoNoEncontradoException(
                                 "No existe inventario para el producto " + productoId))));
@@ -68,8 +70,7 @@ public class GestionarInventario implements GestionarInventarioUseCase {
                     productos.buscarPorId(solicitud.productoId())
                             .switchIfEmpty(Mono.error(
                                     new RecursoNoEncontradoException(
-                                            "No existe un producto activo con identificador "
-                                                    + solicitud.productoId()
+                                            PRODUCTO_ACTIVO_NO_ENCONTRADO + solicitud.productoId()
                                     )
                             ))
                             .flatMap(producto ->
@@ -119,7 +120,7 @@ public class GestionarInventario implements GestionarInventarioUseCase {
         }
         return productos.buscarPorId(productoId)
                 .switchIfEmpty(Mono.error(new RecursoNoEncontradoException(
-                        "No existe un producto activo con identificador " + productoId)))
+                        PRODUCTO_ACTIVO_NO_ENCONTRADO + productoId)))
                 .thenMany(movimientos.listarPorProducto(productoId));
     }
 

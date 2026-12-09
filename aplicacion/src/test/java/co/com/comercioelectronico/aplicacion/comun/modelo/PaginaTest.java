@@ -13,16 +13,20 @@ class PaginaTest {
         assertEquals(2, pagina.totalElementos());
     }
     @Test void rechazaPaginaNegativa() {
-        assertThrows(IllegalArgumentException.class, () -> new Pagina<>(List.of(), -1, 10, 0));
+        List<String> contenido = List.of();
+        assertThrows(IllegalArgumentException.class, () -> new Pagina<>(contenido, -1, 10, 0));
     }
     @Test void rechazaTamanoCero() {
-        assertThrows(IllegalArgumentException.class, () -> new Pagina<>(List.of(), 0, 0, 0));
+        List<String> contenido = List.of();
+        assertThrows(IllegalArgumentException.class, () -> new Pagina<>(contenido, 0, 0, 0));
     }
     @Test void rechazaTotalNegativo() {
-        assertThrows(IllegalArgumentException.class, () -> new Pagina<>(List.of(), 0, 10, -1));
+        List<String> contenido = List.of();
+        assertThrows(IllegalArgumentException.class, () -> new Pagina<>(contenido, 0, 10, -1));
     }
     @Test void contenidoEsInmutable() {
         Pagina<String> pagina = new Pagina<>(List.of("A"), 0, 10, 1);
-        assertThrows(UnsupportedOperationException.class, () -> pagina.contenido().add("B"));
+        List<String> contenido = pagina.contenido();
+        assertThrows(UnsupportedOperationException.class, () -> contenido.add("B"));
     }
 }

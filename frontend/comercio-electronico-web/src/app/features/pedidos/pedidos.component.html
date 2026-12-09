@@ -76,7 +76,9 @@
         <h3>Productos del pedido</h3>
         <div class="add-product-row">
           <input aria-label="Buscar producto" name="textoBusqueda" [(ngModel)]="textoBusqueda" placeholder="Filtrar por nombre o SKU">
-          <select aria-label="Selecciona producto" name="productoId" [(ngModel)]="productoId"><option [ngValue]="null">Selecciona producto</option>@for (p of productosFiltrados; track p.id) { <option [ngValue]="p.id">{{ p.nombre }} · {{ p.sku }} · {{ p.precioVenta | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</option> }</select>
+          <label class="product-select-label">Producto
+            <select id="productoId" name="productoId" [(ngModel)]="productoId"><option [ngValue]="null">Selecciona producto</option>@for (p of productosFiltrados; track p.id) { <option [ngValue]="p.id">{{ p.nombre }} · {{ p.sku }} · {{ p.precioVenta | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</option> }</select>
+          </label>
           <input aria-label="Cantidad" name="cantidad" type="number" min="1" step="1" [(ngModel)]="cantidad">
           <button class="secondary-button" type="button" (click)="agregarProducto()">Agregar</button>
         </div>

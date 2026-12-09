@@ -10,6 +10,17 @@ import java.util.Map;
 
 @Repository
 public class AuditoriaProductoR2dbcAdapter implements AuditoriaProductoPort {
+    private static final String SQL_INSERT_AUDITORIA = """
+            INSERT INTO auditoria (
+                id_usuario, accion, entidad, identificador_registro,
+                datos_anteriores, datos_nuevos
+            ) VALUES (
+                :actor, :accion, 'PRODUCTO', :registro,
+                CAST(:anteriores AS JSON), CAST(:nuevos AS JSON)
+            )
+            """;
+
+
 
     private final DatabaseClient databaseClient;
 
@@ -29,16 +40,7 @@ public class AuditoriaProductoR2dbcAdapter implements AuditoriaProductoPort {
             String anteriores = serializar(datosAnteriores);
             String nuevos = serializar(datosNuevos);
 
-            DatabaseClient.GenericExecuteSpec consulta = databaseClient.sql(
-                    """
-                    INSERT INTO auditoria (
-                        id_usuario, accion, entidad, identificador_registro,
-                        datos_anteriores, datos_nuevos
-                    ) VALUES (
-                        :actor, :accion, 'PRODUCTO', :registro,
-                        CAST(:anteriores AS JSON), CAST(:nuevos AS JSON)
-                    )
-                    """)
+            DatabaseClient.GenericExecuteSpec consulta = databaseClient.sql(SQL_INSERT_AUDITORIA)
                     .bind("accion", accion)
                     .bind("registro", productoId.toString());
 

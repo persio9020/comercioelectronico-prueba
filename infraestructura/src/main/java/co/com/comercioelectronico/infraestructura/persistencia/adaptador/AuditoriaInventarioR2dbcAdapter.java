@@ -11,6 +11,17 @@ import java.util.Map;
 
 @Repository
 public class AuditoriaInventarioR2dbcAdapter implements AuditoriaInventarioPort {
+    private static final String SQL_INSERT_AUDITORIA = """
+            INSERT INTO auditoria (
+                id_usuario, accion, entidad, identificador_registro,
+                datos_anteriores, datos_nuevos
+            ) VALUES (
+                :actor, :accion, 'INVENTARIO', :registro,
+                CAST(:anteriores AS JSON), CAST(:nuevos AS JSON)
+            )
+            """;
+
+
     private final DatabaseClient databaseClient;
     private final ObjectMapper objectMapper;
 
@@ -33,15 +44,7 @@ public class AuditoriaInventarioR2dbcAdapter implements AuditoriaInventarioPort 
                         "No fue posible serializar la auditoría de inventario", ex));
             }
 
-            DatabaseClient.GenericExecuteSpec consulta = databaseClient.sql("""
-                    INSERT INTO auditoria (
-                        id_usuario, accion, entidad, identificador_registro,
-                        datos_anteriores, datos_nuevos
-                    ) VALUES (
-                        :actor, :accion, 'INVENTARIO', :registro,
-                        CAST(:anteriores AS JSON), CAST(:nuevos AS JSON)
-                    )
-                    """)
+            DatabaseClient.GenericExecuteSpec consulta = databaseClient.sql(SQL_INSERT_AUDITORIA)
                     .bind("accion", accion)
                     .bind("registro", productoId.toString());
 

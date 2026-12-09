@@ -35,15 +35,17 @@ class ReglaPedidoTest {
 
     @Test
     void debeRechazarTransicionDesdePedidoCompletado() {
-        assertThatThrownBy(() ->
-                regla.validarTransicion(estado("COMPLETADA"), estado("CANCELADA")))
+        EstadoOrden actual = estado("COMPLETADA");
+        EstadoOrden destino = estado("CANCELADA");
+        assertThatThrownBy(() -> regla.validarTransicion(actual, destino))
                 .isInstanceOf(EstadoOperacionInvalidoException.class);
     }
 
     @Test
     void debeRechazarTransicionNoDefinida() {
-        assertThatThrownBy(() ->
-                regla.validarTransicion(estado("PENDIENTE"), estado("COMPLETADA")))
+        EstadoOrden actual = estado("PENDIENTE");
+        EstadoOrden destino = estado("COMPLETADA");
+        assertThatThrownBy(() -> regla.validarTransicion(actual, destino))
                 .isInstanceOf(EstadoOperacionInvalidoException.class);
     }
 }

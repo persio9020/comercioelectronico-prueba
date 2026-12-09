@@ -1,7 +1,6 @@
 package co.com.comercioelectronico.aplicacion.usuario.caso_uso;
 
 import co.com.comercioelectronico.aplicacion.comun.modelo.Pagina;
-import co.com.comercioelectronico.aplicacion.comun.puerto.salida.AuditoriaPort;
 import co.com.comercioelectronico.aplicacion.soporte.SoportePruebas.*;
 import co.com.comercioelectronico.aplicacion.soporte.SoportePruebas;
 import co.com.comercioelectronico.aplicacion.usuario.modelo.*;
@@ -50,8 +49,8 @@ class AdministrarUsuarioTest {
         assertEquals(2, pagina.totalElementos());
     }
     @Test void clienteNoPuedeListarUsuarios() {
-        assertThrows(ReglaNegocioException.class,
-                () -> casoUso.listar(2L, new FiltroUsuarios(null, null, 0, 10)));
+        FiltroUsuarios filtro = new FiltroUsuarios(null, null, 0, 10);
+        assertThrows(ReglaNegocioException.class, () -> casoUso.listar(2L, filtro));
     }
     @Test void clienteActualizaSuPerfil() {
         UsuarioResumen actualizado = casoUso.actualizar(2L, 2L,
@@ -60,12 +59,12 @@ class AdministrarUsuarioTest {
         assertEquals(1, auditoria.cantidad);
     }
     @Test void clienteNoActualizaPerfilAjeno() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.actualizar(2L, 1L,
-                new ActualizacionUsuario("Carlos", "Rojas", "carlos@correo.com")));
+        ActualizacionUsuario solicitud = new ActualizacionUsuario("Carlos", "Rojas", "carlos@correo.com");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.actualizar(2L, 1L, solicitud));
     }
     @Test void rechazaCorreoDuplicadoEnActualizacion() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.actualizar(1L, 2L,
-                new ActualizacionUsuario("Carlos", "Rojas", "admin@correo.com")));
+        ActualizacionUsuario solicitud = new ActualizacionUsuario("Carlos", "Rojas", "admin@correo.com");
+        assertThrows(ReglaNegocioException.class, () -> casoUso.actualizar(1L, 2L, solicitud));
     }
     @Test void administradorCambiaEstado() {
         UsuarioResumen resultado = casoUso.cambiarEstado(1L, 2L, "INACTIVO");

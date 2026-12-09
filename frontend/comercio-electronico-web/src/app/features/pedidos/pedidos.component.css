@@ -530,3 +530,15 @@
   }
 }
 
+
+/* Etiqueta visible para el selector de productos: mejora el nombre accesible. */
+.product-select-label {
+  align-self: center;
+  color: #34435c;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}

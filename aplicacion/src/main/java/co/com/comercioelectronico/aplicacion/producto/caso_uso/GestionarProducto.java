@@ -12,11 +12,13 @@ import co.com.comercioelectronico.dominio.regla.ReglaProducto;
 import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
 public class GestionarProducto implements GestionarProductoUseCase {
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
     private final ProductoRepositorioPort productos;
     private final CatalogoProductoPort catalogos;
     private final InventarioRepositorioPort inventarios;
@@ -59,8 +61,8 @@ public class GestionarProducto implements GestionarProductoUseCase {
                                         .categoria(catalogosEncontrados.getT1())
                                         .marca(catalogosEncontrados.getT2())
                                         .estado(catalogosEncontrados.getT3())
-                                        .fechaCreacion(LocalDateTime.now())
-                                        .fechaActualizacion(LocalDateTime.now())
+                                        .fechaCreacion(LocalDateTime.now(ZONA_HORARIA))
+                                        .fechaActualizacion(LocalDateTime.now(ZONA_HORARIA))
                                         .build())
                                 .flatMap(producto -> {
                                     regla.validarCreacion(producto);
@@ -107,7 +109,7 @@ public class GestionarProducto implements GestionarProductoUseCase {
                                         producto.setPrecioVenta(solicitud.precioVenta());
                                         producto.setCategoria(catalogosEncontrados.getT1());
                                         producto.setMarca(catalogosEncontrados.getT2());
-                                        producto.setFechaActualizacion(LocalDateTime.now());
+                                        producto.setFechaActualizacion(LocalDateTime.now(ZONA_HORARIA));
                                         regla.validarActualizacion(producto);
                                         return productos.guardar(producto)
                                                 .flatMap(guardado -> auditoria.registrar(
