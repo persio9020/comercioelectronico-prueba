@@ -27,6 +27,7 @@ public class ConfiguracionSeguridadApi {
                         .pathMatchers(HttpMethod.POST, RUTA_PRODUCTOS).hasRole(ROL_ADMINISTRADOR)
                         .pathMatchers(HttpMethod.PUT, RUTA_PRODUCTOS).hasRole(ROL_ADMINISTRADOR)
                         .pathMatchers(HttpMethod.DELETE, RUTA_PRODUCTOS).hasRole(ROL_ADMINISTRADOR)
+                        .pathMatchers("/api/v1/reportes/**").hasRole(ROL_ADMINISTRADOR)
                         .pathMatchers(HttpMethod.GET, "/api/v1/usuarios").hasRole(ROL_ADMINISTRADOR)
                         .pathMatchers(HttpMethod.PATCH, "/api/v1/usuarios/*/estado", "/api/v1/usuarios/*/roles").hasRole(ROL_ADMINISTRADOR)
                         .pathMatchers("/api/v1/usuarios/**").authenticated()

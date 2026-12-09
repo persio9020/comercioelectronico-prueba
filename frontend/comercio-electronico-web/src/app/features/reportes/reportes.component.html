@@ -1,0 +1,106 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="sidebar-brand" routerLink="/dashboard">
+      <span class="brand-mark">C</span>
+      <span>Comercio<span class="brand-light">Pro</span></span>
+    </a>
+
+    <div class="nav-caption">MENÚ PRINCIPAL</div>
+    <nav class="main-nav">
+      <a class="nav-link" routerLink="/dashboard"><span>▦</span> Resumen</a>
+      <a class="nav-link" routerLink="/productos"><span>▣</span> Productos</a>
+      <a class="nav-link" routerLink="/inventario"><span>▤</span> Inventario</a>
+      <a class="nav-link" routerLink="/pedidos"><span>▧</span> Pedidos</a>
+      @if (auth.isAdministrator()) {
+        <a class="nav-link active" routerLink="/reportes"><span>▥</span> Reportes</a>
+        <a class="nav-link" routerLink="/usuarios"><span>♙</span> Usuarios</a>
+      }
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="help-card">
+        <span class="help-icon">?</span>
+        <strong>¿Necesitas ayuda?</strong>
+        <p>Consulta la documentación de la plataforma.</p>
+      </div>
+      <button class="logout-button" type="button" (click)="logout()">
+        <span>↪</span> Cerrar sesión
+      </button>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb">
+        <a routerLink="/dashboard">Principal</a>
+        <span>/</span>
+        <strong>Reportes</strong>
+      </div>
+      <div class="topbar-user">
+        <div class="avatar">{{ initials }}</div>
+        <div>
+          <strong>{{ auth.session()?.nombre }}</strong>
+          <small>{{ auth.isAdministrator() ? 'Administrador' : 'Cliente' }}</small>
+        </div>
+        <button class="top-logout" type="button" aria-label="Cerrar sesión" (click)="logout()">⌄</button>
+      </div>
+    </header>
+
+    <section class="page-content reports-page">
+      <div class="page-heading">
+        <div>
+          <span class="eyebrow">INFORMACIÓN DEL NEGOCIO</span>
+          <h1>Reportes</h1>
+          <p>Consulta los indicadores principales y descarga la información en formato CSV.</p>
+        </div>
+        <span class="format-pill">CSV · Excel compatible</span>
+      </div>
+
+      @if (error()) {
+        <div class="error-message" role="alert">{{ error() }}</div>
+      }
+
+      <div class="report-grid">
+        <article class="report-card">
+          <div class="report-icon blue">▣</div>
+          <span class="report-category">CATÁLOGO</span>
+          <h2>Productos activos</h2>
+          <p>Listado de productos activos con SKU, precio, categoría, marca y stock disponible.</p>
+          <button type="button" (click)="descargar('productos-activos')"
+                  [disabled]="descargando() !== null">
+            @if (descargando() === 'productos-activos') { Generando... } @else { <span>↓</span> Descargar CSV }
+          </button>
+        </article>
+
+        <article class="report-card">
+          <div class="report-icon violet">↗</div>
+          <span class="report-category">VENTAS</span>
+          <h2>Top 5 productos más vendidos</h2>
+          <p>Los cinco productos con más unidades vendidas en pedidos completados.</p>
+          <button type="button" (click)="descargar('top-productos')"
+                  [disabled]="descargando() !== null">
+            @if (descargando() === 'top-productos') { Generando... } @else { <span>↓</span> Descargar CSV }
+          </button>
+        </article>
+
+        <article class="report-card">
+          <div class="report-icon amber">♙</div>
+          <span class="report-category">CLIENTES</span>
+          <h2>Top 5 clientes frecuentes</h2>
+          <p>Clientes con más compras completadas, incluyendo correo y valor total comprado.</p>
+          <button type="button" (click)="descargar('top-clientes')"
+                  [disabled]="descargando() !== null">
+            @if (descargando() === 'top-clientes') { Generando... } @else { <span>↓</span> Descargar CSV }
+          </button>
+        </article>
+      </div>
+
+      <div class="reports-note">
+        <strong>Nota:</strong> Los reportes de ventas y clientes consideran únicamente pedidos con estado
+        <strong>Completada</strong>. Los archivos CSV utilizan punto y coma como separador para facilitar
+        su apertura en Excel con configuración regional en español.
+      </div>
+      <div class="dashboard-footnote">ComercioPro <span>·</span> Gestión comercial sencilla y segura.</div>
+    </section>
+  </main>
+</div>

@@ -7,7 +7,10 @@
           <a class="nav-link" routerLink="/productos"><span>▣</span> Productos</a>
           <a class="nav-link" routerLink="/inventario"><span>▤</span> Inventario</a>
           <a class="nav-link" routerLink="/pedidos"><span>▧</span> Pedidos</a>
-          @if (auth.isAdministrator()) { <a class="nav-link" routerLink="/usuarios"><span>♙</span> Usuarios</a> }
+          @if (auth.isAdministrator()) {
+            <a class="nav-link" routerLink="/reportes"><span>▥</span> Reportes</a>
+            <a class="nav-link" routerLink="/usuarios"><span>♙</span> Usuarios</a>
+          }
         </nav>
         <div class="sidebar-bottom"><div class="help-card"><span class="help-icon">?</span><strong>¿Necesitas ayuda?</strong><p>Consulta la documentación de la plataforma.</p></div><button class="logout-button" (click)="logout()"><span>↪</span> Cerrar sesión</button></div>
       </aside>
@@ -21,7 +24,10 @@
             <a class="quick-card" routerLink="/productos"><span class="quick-icon blue">▣</span><strong>Productos</strong><p>Consulta y administra el catálogo.</p><span class="quick-arrow">→</span></a>
             <a class="quick-card" routerLink="/inventario"><span class="quick-icon mint">▤</span><strong>Inventario</strong><p>Revisa existencias y movimientos.</p><span class="quick-arrow">→</span></a>
             <a class="quick-card" routerLink="/pedidos"><span class="quick-icon violet">▧</span><strong>Pedidos</strong><p>Gestiona el ciclo de tus pedidos.</p><span class="quick-arrow">→</span></a>
-            @if (auth.isAdministrator()) { <a class="quick-card" routerLink="/usuarios"><span class="quick-icon amber">♙</span><strong>Usuarios</strong><p>Administra cuentas y permisos.</p><span class="quick-arrow">→</span></a> }
+            @if (auth.isAdministrator()) {
+              <a class="quick-card" routerLink="/reportes"><span class="quick-icon amber">▥</span><strong>Reportes</strong><p>Consulta y descarga informes en CSV.</p><span class="quick-arrow">→</span></a>
+              <a class="quick-card" routerLink="/usuarios"><span class="quick-icon amber">♙</span><strong>Usuarios</strong><p>Administra cuentas y permisos.</p><span class="quick-arrow">→</span></a>
+            }
           </div>
           <div class="dashboard-footnote">ComercioPro <span>·</span> Gestión comercial sencilla y segura.</div>
         </section>

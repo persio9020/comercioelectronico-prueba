@@ -31,6 +31,12 @@ export const routes: Routes = [
       import('./features/pedidos/pedidos.component').then((m) => m.PedidosComponent),
   },
   {
+    path: 'reportes',
+    canActivate: [adminGuard],
+    loadComponent: () =>
+      import('./features/reportes/reportes.component').then((m) => m.ReportesComponent),
+  },
+  {
     path: 'usuarios',
     canActivate: [authGuard],
     loadComponent: () =>
