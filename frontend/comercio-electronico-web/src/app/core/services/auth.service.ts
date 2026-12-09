@@ -10,17 +10,21 @@ export class AuthService {
   private readonly sessionState = signal<SesionAutenticada | null>(this.readSession());
   readonly session = this.sessionState.asReadonly();
   readonly isAuthenticated = computed(() => !!this.sessionState()?.token);
-  readonly isAdministrator = computed(() => this.sessionState()?.roles.some(role =>
-    role === 'ADMINISTRADOR' || role === 'ROLE_ADMINISTRADOR') ?? false);
+  readonly isAdministrator = computed(
+    () =>
+      this.sessionState()?.roles.some(
+        (role) => role === 'ADMINISTRADOR' || role === 'ROLE_ADMINISTRADOR',
+      ) ?? false,
+  );
 
   constructor(private readonly http: HttpClient) {}
 
   login(credentials: LoginRequest): Observable<SesionAutenticada> {
     return this.http.post<SesionAutenticada>('/api/v1/auth/login', credentials).pipe(
-      tap(session => {
+      tap((session) => {
         this.sessionState.set(session);
         sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-      })
+      }),
     );
   }
 

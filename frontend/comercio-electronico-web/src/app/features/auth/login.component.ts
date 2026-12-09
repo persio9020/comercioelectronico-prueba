@@ -8,7 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
   selector: 'app-login',
   standalone: true,
   imports: [ReactiveFormsModule],
-  templateUrl: './login.component.html'
+  templateUrl: './login.component.html',
 })
 export class LoginComponent {
   private readonly fb = inject(FormBuilder);
@@ -19,7 +19,7 @@ export class LoginComponent {
   readonly showPassword = signal(false);
   readonly form = this.fb.nonNullable.group({
     correoElectronico: ['', [Validators.required, Validators.email]],
-    contrasena: ['', Validators.required]
+    contrasena: ['', Validators.required],
   });
 
   submit(): void {
@@ -27,15 +27,26 @@ export class LoginComponent {
     if (this.form.invalid || this.loading()) return;
     this.loading.set(true);
     this.error.set('');
-    this.auth.login(this.form.getRawValue()).pipe(finalize(() => this.loading.set(false))).subscribe({
-      next: () => void this.router.navigate(['/dashboard']),
-      error: error => this.error.set(this.errorMessage(error))
-    });
+    this.auth
+      .login(this.form.getRawValue())
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: () => void this.router.navigate(['/dashboard']),
+        error: (error) => this.error.set(this.errorMessage(error)),
+      });
   }
 
-  private errorMessage(error: { status?: number; error?: { message?: string; detail?: string } }): string {
-    if (error.status === 0) return 'No fue posible conectar con el servidor. Verifica que el backend esté iniciado.';
+  private errorMessage(error: {
+    status?: number;
+    error?: { message?: string; detail?: string };
+  }): string {
+    if (error.status === 0)
+      return 'No fue posible conectar con el servidor. Verifica que el backend esté iniciado.';
     if (error.status === 401) return 'Correo o contraseña incorrectos.';
-    return error.error?.detail ?? error.error?.message ?? 'No fue posible iniciar sesión. Inténtalo nuevamente.';
+    return (
+      error.error?.detail ??
+      error.error?.message ??
+      'No fue posible iniciar sesión. Inténtalo nuevamente.'
+    );
   }
 }

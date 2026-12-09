@@ -48,7 +48,6 @@ export interface FiltroProducto {
   tamano: number;
 }
 
-
 /** Datos que el frontend envía al backend para crear o actualizar un producto. */
 export interface ProductoSolicitud {
   sku: string;
