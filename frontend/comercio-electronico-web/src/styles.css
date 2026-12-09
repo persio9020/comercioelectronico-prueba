@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
-  font-family: 'DM Sans', sans-serif;
+  font-family: 'DM Sans', Arial, sans-serif;
   color: #17233b;
   background: #f6f8fc;
   font-synthesis: none;
@@ -216,7 +216,7 @@ a {
 .password-toggle {
   border: 0;
   background: none;
-  color: #477ec8;
+  color: #245b9e;
   font-size: 11px;
   font-weight: 700;
   cursor: pointer
@@ -376,7 +376,7 @@ a {
   display: grid;
   place-items: center;
   background: #e0edff;
-  color: #3577ca;
+  color: #245b9e;
   font-size: 12px;
   margin-bottom: 10px
 }
@@ -502,14 +502,14 @@ a {
 
 .welcome-row p {
   font-size: 12px;
-  color: #8995a6;
+  color: #52627a;
   margin: 0
 }
 
 .today-chip {
   border: 1px solid #e5eaf2;
   background: #fff;
-  color: #728097;
+  color: #52627a;
   padding: 9px 13px;
   border-radius: 8px;
   font-size: 10px
@@ -532,7 +532,7 @@ a {
   display: grid;
   place-items: center;
   background: #dceaff;
-  color: #3276cb;
+  color: #245b9e;
   border-radius: 10px;
   font-size: 18px
 }
@@ -589,22 +589,22 @@ a {
 
 .quick-icon.blue {
   background: #eaf2ff;
-  color: #3277d0
+  color: #245b9e
 }
 
 .quick-icon.mint {
   background: #e6f8f3;
-  color: #239d7a
+  color: #176b52
 }
 
 .quick-icon.violet {
   background: #f0edff;
-  color: #7960cf
+  color: #5942a8
 }
 
 .quick-icon.amber {
   background: #fff4df;
-  color: #c58a2b
+  color: #805400
 }
 
 .quick-card strong {
@@ -711,7 +711,7 @@ a {
     gap: 10px;
     margin-bottom: 55px;
     color: #253651;
-    font: 800 17px Manrope
+    font: 800 17px Manrope, Arial, sans-serif
   }
 
   .mobile-brand .brand-mark {
@@ -953,7 +953,7 @@ a {
 .text-button {
   border: 0;
   background: none;
-  color: #477ec8;
+  color: #245b9e;
   font-size: 10px;
   font-weight: 700;
   cursor: pointer;
@@ -1011,7 +1011,7 @@ a {
   border: 1px solid #e1e7ef;
   border-radius: 7px;
   background: #fff;
-  color: #477ec8;
+  color: #245b9e;
   font-size: 17px;
   cursor: pointer
 }
@@ -1029,7 +1029,7 @@ a {
 
 .products-table th {
   background: #fafbfd;
-  color: #9aa5b4;
+  color: #52627a;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: .7px;
@@ -1065,7 +1065,7 @@ a {
   height: 33px;
   border-radius: 8px;
   background: #edf4ff;
-  color: #3979cb;
+  color: #245b9e;
   display: grid;
   place-items: center;
   font-size: 15px;
@@ -1095,7 +1095,7 @@ a {
   background: #f2f5f9;
   border-radius: 5px;
   padding: 5px 7px;
-  color: #6d7d93;
+  color: #475569;
   font: 10px ui-monospace, monospace
 }
 
@@ -1107,7 +1107,7 @@ a {
 .status-pill {
   display: inline-block;
   background: #e8f7f0;
-  color: #26936e;
+  color: #176b4b;
   padding: 5px 8px;
   border-radius: 20px;
   font-size: 9px;
@@ -1116,7 +1116,7 @@ a {
 
 .status-pill.status-inactive {
   background: #fff2e9;
-  color: #c47a39
+  color: #8a4b16
 }
 
 .date-cell {
@@ -1129,7 +1129,7 @@ a {
   border: 1px solid #e8edf4;
   border-radius: 6px;
   background: #fff;
-  color: #74849a;
+  color: #52627a;
   font-size: 17px;
   cursor: pointer
 }
@@ -1315,7 +1315,7 @@ a {
 .detail-grid small, .detail-description small {
   font-size: 9px;
   letter-spacing: .8px;
-  color: #9aa5b4;
+  color: #52627a;
   font-weight: 800
 }
 
@@ -1402,12 +1402,17 @@ a {
 .date-cell {
   color: #52627a;
 }
-.quick-icon.mint { color: #176b52; }
-.quick-icon.violet { color: #5942a8; }
-.quick-icon.amber { color: #805400; }
 .module-coming > span,
 .product-placeholder-icon { color: #245b9e; }
-.sku-chip { color: #475569; }
-.status-pill { color: #176b4b; }
-.status-pill.status-inactive { color: #8a4b16; }
-.row-action { color: #52627a; }
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

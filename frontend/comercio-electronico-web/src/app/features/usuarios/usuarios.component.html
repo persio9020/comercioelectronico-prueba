@@ -113,12 +113,12 @@
 </div>
 
 @if (mostrarFormulario) {
-  <div class="modal-backdrop" (click)="cerrarFormulario()">
-    <section class="modal-panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+  <div class="modal-backdrop">
+    <dialog open class="modal-panel" aria-labelledby="userFormTitle">
       <header class="modal-header">
         <div><span class="eyebrow">{{ modo === 'crear' ? 'NUEVA CUENTA' : 'ACTUALIZACIÓN' }}</span>
-          <h2>{{ modo === 'crear' ? 'Registrar usuario' : 'Editar usuario' }}</h2></div>
-        <button class="close-button" type="button" (click)="cerrarFormulario()">×</button>
+          <h2 id="userFormTitle">{{ modo === 'crear' ? 'Registrar usuario' : 'Editar usuario' }}</h2></div>
+        <button class="close-button" type="button" aria-label="Cerrar formulario de usuario" (click)="cerrarFormulario()">×</button>
       </header>
       <form #usuarioForm="ngForm" (ngSubmit)="guardar()">
         <div class="form-grid">
@@ -144,17 +144,17 @@
           </button>
         </footer>
       </form>
-    </section>
+    </dialog>
   </div>
 }
 
 @if (seleccionado) {
-  <div class="modal-backdrop" (click)="cerrarDetalle()">
-    <section class="modal-panel detail-panel" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+  <div class="modal-backdrop">
+    <dialog open class="modal-panel detail-panel" aria-labelledby="userDetailTitle">
       <header class="modal-header">
         <div><span class="eyebrow">PERFIL DE USUARIO</span>
-          <h2>{{ seleccionado.nombre }} {{ seleccionado.apellido }}</h2></div>
-        <button class="close-button" type="button" (click)="cerrarDetalle()">×</button>
+          <h2 id="userDetailTitle">{{ seleccionado.nombre }} {{ seleccionado.apellido }}</h2></div>
+        <button class="close-button" type="button" aria-label="Cerrar detalle del usuario" (click)="cerrarDetalle()">×</button>
       </header>
       <div class="detail-grid">
         <div><small>IDENTIFICADOR</small><strong>#{{ seleccionado.id }}</strong></div>
@@ -174,6 +174,6 @@
       <footer class="modal-actions">
         <button class="secondary-button" type="button" (click)="cerrarDetalle()">Cerrar</button>
       </footer>
-    </section>
+    </dialog>
   </div>
 }

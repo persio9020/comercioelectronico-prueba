@@ -198,6 +198,7 @@
 }
 
 .modal-backdrop {
+  overflow-y: auto;
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -209,6 +210,12 @@
 }
 
 .modal-panel {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  border: 0;
+  color: #24334c;
   width: min(760px, 100%);
   max-height: 92vh;
   overflow: auto;
@@ -523,15 +530,3 @@
   }
 }
 
-/* Accesibilidad: diálogo nativo y contraste de textos secundarios */
-.modal-panel {
-  position: relative;
-  inset: auto;
-  margin: 0;
-  max-width: none;
-  border: 0;
-  color: #24334c;
-}
-.modal-backdrop {
-  overflow-y: auto;
-}

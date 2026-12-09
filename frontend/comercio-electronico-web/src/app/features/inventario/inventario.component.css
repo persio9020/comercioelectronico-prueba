@@ -470,6 +470,7 @@
 }
 
 .modal-backdrop {
+  overflow-y: auto;
   position: fixed;
   inset: 0;
   background: #17233780;
@@ -480,6 +481,14 @@
 }
 
 .adjustment-modal {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  border: 0;
+  color: #253247;
   width: min(100%, 510px);
   background: #fff;
   border-radius: 14px;
@@ -622,20 +631,6 @@
   }
 }
 
-/* Accesibilidad: contraste y diálogo nativo */
-.adjustment-modal {
-  position: relative;
-  inset: auto;
-  margin: 0;
-  max-width: none;
-  max-height: calc(100vh - 40px);
-  overflow-y: auto;
-  border: 0;
-  color: #253247;
-}
-.modal-backdrop {
-  overflow-y: auto;
-}
 output.alert {
   display: block;
 }

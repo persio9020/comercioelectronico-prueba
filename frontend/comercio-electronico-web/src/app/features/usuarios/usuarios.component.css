@@ -130,7 +130,7 @@
   text-align: left;
   padding: 14px 17px;
   background: #fafbfd;
-  color: #8290a5;
+  color: #52627a;
   font-size: 10px;
   letter-spacing: .7px
 }
@@ -148,7 +148,7 @@
 
 .users-table td small {
   margin-top: 4px;
-  color: #8b98aa
+  color: #52627a
 }
 
 .status-pill {
@@ -234,6 +234,7 @@
 }
 
 .modal-backdrop {
+  overflow-y: auto;
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -245,6 +246,11 @@
 }
 
 .modal-panel {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  border: 0;
   width: min(620px, 100%);
   max-height: 92vh;
   overflow: auto;
