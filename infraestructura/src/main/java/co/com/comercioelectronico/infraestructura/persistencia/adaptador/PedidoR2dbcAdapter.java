@@ -1,0 +1,500 @@
+package co.com.comercioelectronico.infraestructura.persistencia.adaptador;
+
+import co.com.comercioelectronico.aplicacion.comun.puerto.salida.TransaccionPort;
+import co.com.comercioelectronico.aplicacion.pedido.modelo.CrearPedidoSolicitud;
+import co.com.comercioelectronico.aplicacion.pedido.puerto.salida.PedidoRepositorioPort;
+import co.com.comercioelectronico.dominio.enumeracion.TipoMovimientoInventario;
+import co.com.comercioelectronico.dominio.excepcion.RecursoNoEncontradoException;
+import co.com.comercioelectronico.dominio.modelo.*;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+
+@Repository
+public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
+    private final DatabaseClient db;
+    private final TransaccionPort tx;
+
+    public PedidoR2dbcAdapter(DatabaseClient db, TransaccionPort tx) {
+        this.db = db;
+        this.tx = tx;
+    }
+
+    private record Linea(Long productoId, int cantidad, String sku, String nombre, BigDecimal precio,
+                         Long detalleId, int stockAntes, int stockReservado) {
+    }
+
+    private record Descuento(Long id, String codigo, String nombre, String tipo, BigDecimal porcentaje) {
+    }
+
+    @Override
+    public Mono<Orden> crear(Long clienteId, CrearPedidoSolicitud solicitud) {
+        return tx.ejecutar(() -> validarCliente(clienteId)
+                .then(Flux.fromIterable(solicitud.productos())
+                        .concatMap(l -> bloquearYValidarProducto(l.productoId(), l.cantidad()))
+                        .collectList())
+                .flatMap(lineas -> crearConLineas(clienteId, solicitud, lineas)));
+    }
+
+    private Mono<Void> validarCliente(Long id) {
+        return db.sql("""
+                        SELECT u.id_usuario FROM usuarios u
+                        JOIN estados_usuarios e ON e.id_estado_usuario=u.id_estado_usuario
+                        JOIN usuarios_roles ur ON ur.id_usuario=u.id_usuario
+                        JOIN roles r ON r.id_rol=ur.id_rol
+                        WHERE u.id_usuario=:id AND u.fecha_eliminacion_logica IS NULL
+                          AND e.codigo='ACTIVO' AND r.nombre='CLIENTE' AND r.activo=TRUE
+                        """).bind("id", id).fetch().first()
+                .switchIfEmpty(Mono.error(new IllegalArgumentException("El usuario autenticado no es un cliente activo")))
+                .then();
+    }
+
+    private Mono<Linea> bloquearYValidarProducto(Long id, int cantidad) {
+        return db.sql("""
+                        SELECT p.id_producto,p.sku,p.nombre,p.precio_venta,
+                               i.stock_actual,i.stock_reservado
+                        FROM productos p
+                        JOIN estados_productos ep ON ep.id_estado_producto=p.id_estado_producto
+                        JOIN inventarios i ON i.id_producto=p.id_producto
+                        WHERE p.id_producto=:id AND p.fecha_eliminacion_logica IS NULL
+                          AND ep.codigo='ACTIVO'
+                        FOR UPDATE
+                        """).bind("id", id).map((r, m) -> new Linea(
+                        r.get("id_producto", Long.class), cantidad, r.get("sku", String.class),
+                        r.get("nombre", String.class), r.get("precio_venta", BigDecimal.class),
+                        null, r.get("stock_actual", Integer.class), r.get("stock_reservado", Integer.class)))
+                .one()
+                .switchIfEmpty(Mono.error(new RecursoNoEncontradoException("Producto activo o inventario no encontrado: " + id)))
+                .flatMap(l -> {
+                    if (l.stockAntes() - l.stockReservado() < cantidad)
+                        return Mono.error(new IllegalArgumentException("Stock disponible insuficiente para el producto " + id));
+                    return Mono.just(l);
+                });
+    }
+
+    private Mono<Orden> crearConLineas(Long clienteId, CrearPedidoSolicitud s, List<Linea> lineas) {
+        BigDecimal subtotal = lineas.stream().map(l -> l.precio().multiply(BigDecimal.valueOf(l.cantidad())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        return descuentosActivos().collectList().flatMap(reglas -> calcularDescuentos(clienteId, subtotal, reglas)
+                .flatMap(aplicados -> {
+                    BigDecimal descuento = aplicados.stream()
+                            .map(a -> new BigDecimal(a.get("valor").toString()))
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+                    BigDecimal total = subtotal.subtract(descuento).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+                    String numero = "PED-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
+                    return db.sql("""
+                                    INSERT INTO ordenes(numero_orden,id_usuario,id_estado_orden,
+                                      destinatario_entrega,telefono_entrega,direccion_entrega,complemento_entrega,
+                                      ciudad_entrega,departamento_entrega,codigo_postal_entrega,pais_entrega,
+                                      subtotal,total_descuentos,total,moneda)
+                                    SELECT :numero,:cliente,e.id_estado_orden,:destinatario,:telefono,:direccion,
+                                      :complemento,:ciudad,:departamento,:postal,:pais,:subtotal,:descuento,:total,'COP'
+                                    FROM estados_ordenes e WHERE e.codigo='PENDIENTE'
+                                    """)
+                            .bind("numero", numero).bind("cliente", clienteId).bind("destinatario", s.destinatario())
+                            .bind("direccion", s.direccion()).bind("ciudad", s.ciudad()).bind("departamento", s.departamento())
+                            .bind("pais", s.pais() == null || s.pais().isBlank() ? "Colombia" : s.pais())
+                            .bind("subtotal", subtotal).bind("descuento", descuento).bind("total", total)
+                            .bind("telefono", s.telefono() == null ? "" : s.telefono())
+                            .bind("complemento", s.complemento() == null ? "" : s.complemento())
+                            .bind("postal", s.codigoPostal() == null ? "" : s.codigoPostal())
+                            .fetch().rowsUpdated()
+                            .flatMap(n -> db.sql("SELECT id_orden FROM ordenes WHERE numero_orden=:numero")
+                                    .bind("numero", numero).map((r, m) -> r.get("id_orden", Long.class)).one())
+                            .flatMap(orderId -> guardarDetallesYReservar(orderId, clienteId, lineas, aplicados)
+                                    .then(guardarDescuentos(orderId, subtotal, aplicados))
+                                    .then(auditar(clienteId, orderId, "CREACION_PEDIDO", Map.of(), Map.of(
+                                            "numero", numero, "subtotal", subtotal, "descuento", descuento, "total", total)))
+                                    .then(consultar(orderId, clienteId, false)));
+                }));
+    }
+
+    private Flux<Descuento> descuentosActivos() {
+        return db.sql("""
+                SELECT id_regla_descuento,codigo,nombre,tipo,porcentaje
+                FROM reglas_descuento
+                WHERE activa=TRUE
+                """).map((r, m) -> new Descuento(r.get("id_regla_descuento", Long.class),
+                r.get("codigo", String.class), r.get("nombre", String.class),
+                r.get("tipo", String.class), r.get("porcentaje", BigDecimal.class))).all();
+    }
+
+    private Mono<List<Map<String, Object>>> calcularDescuentos(Long clienteId, BigDecimal subtotal, List<Descuento> reglas) {
+        LocalDateTime ahora = LocalDateTime.now();
+        // La promoción define la ventana global: sin fechas configuradas no se aplica ningún descuento.
+        return db.sql("""
+                        SELECT fecha_inicio,fecha_fin FROM reglas_descuento
+                        WHERE codigo='PROMOCIONAL_10' AND activa=TRUE
+                        """).map((r, m) -> new LocalDateTime[]{r.get("fecha_inicio", LocalDateTime.class), r.get("fecha_fin", LocalDateTime.class)})
+                .one().defaultIfEmpty(new LocalDateTime[]{null, null})
+                .flatMap(fechas -> {
+                    if (fechas[0] == null || fechas[1] == null || ahora.isBefore(fechas[0]) || ahora.isAfter(fechas[1]))
+                        return Mono.<List<Map<String, Object>>>just(List.of());
+                    Descuento promo = reglas.stream().filter(x -> "PROMOCIONAL".equals(x.tipo())).findFirst().orElse(null);
+                    Descuento random = reglas.stream().filter(x -> "ALEATORIO".equals(x.tipo())).findFirst().orElse(null);
+                    Descuento frecuente = reglas.stream().filter(x -> "CLIENTE_FRECUENTE".equals(x.tipo())).findFirst().orElse(null);
+                    return db.sql("SELECT CAST(valor AS UNSIGNED) minimo FROM configuraciones_sistema WHERE clave='CLIENTE_FRECUENTE_MINIMO_ORDENES'")
+                            .map((r, m) -> r.get("minimo", Long.class)).one().defaultIfEmpty(5L)
+                            .flatMap(minimo -> db.sql("""
+                                            SELECT COUNT(*) cantidad FROM ordenes o
+                                            JOIN estados_ordenes e ON e.id_estado_orden=o.id_estado_orden
+                                            WHERE o.id_usuario=:cliente AND e.codigo='COMPLETADA'
+                                            """).bind("cliente", clienteId).map((r, m) -> r.get("cantidad", Long.class)).one().defaultIfEmpty(0L)
+                                    .map(completadas -> {
+                                        List<Map<String, Object>> resultado = new ArrayList<>();
+                                        Descuento elegido = (random != null && ThreadLocalRandom.current().nextBoolean()) ? random : promo;
+                                        if (elegido != null) agregarDescuento(resultado, elegido, subtotal);
+                                        if (completadas >= minimo && frecuente != null)
+                                            agregarDescuento(resultado, frecuente, subtotal);
+                                        return resultado;
+                                    }));
+                });
+    }
+
+    private void agregarDescuento(List<Map<String, Object>> lista, Descuento regla, BigDecimal base) {
+        BigDecimal porcentaje = regla.porcentaje().min(new BigDecimal("100"));
+        BigDecimal valor = base.multiply(porcentaje).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("regla", regla);
+        m.put("porcentaje", porcentaje);
+        m.put("base", base);
+        m.put("valor", valor);
+        lista.add(m);
+    }
+
+    private Mono<Void> guardarDetallesYReservar(Long orderId, Long clienteId, List<Linea> lineas, List<Map<String, Object>> descuentos) {
+        BigDecimal porcentajeTotal = descuentos.stream().map(d -> (BigDecimal) d.get("porcentaje"))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).min(new BigDecimal("100"));
+        return Flux.fromIterable(lineas).concatMap(l -> {
+            BigDecimal sub = l.precio().multiply(BigDecimal.valueOf(l.cantidad())).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal desc = sub.multiply(porcentajeTotal).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
+            BigDecimal total = sub.subtract(desc);
+            return db.sql("""
+                            INSERT INTO detalles_orden(id_orden,id_producto,nombre_producto_snapshot,sku_snapshot,
+                              cantidad,precio_unitario,subtotal_linea,descuento_linea,total_linea)
+                            VALUES(:orden,:producto,:nombre,:sku,:cantidad,:precio,:subtotal,:descuento,:total)
+                            """).bind("orden", orderId).bind("producto", l.productoId()).bind("nombre", l.nombre())
+                    .bind("sku", l.sku()).bind("cantidad", l.cantidad()).bind("precio", l.precio())
+                    .bind("subtotal", sub).bind("descuento", desc).bind("total", total)
+                    .fetch().rowsUpdated()
+                    .then(db.sql("SELECT id_detalle_orden FROM detalles_orden WHERE id_orden=:orden AND id_producto=:producto")
+                            .bind("orden", orderId).bind("producto", l.productoId()).map((r, m) -> r.get("id_detalle_orden", Long.class)).one())
+                    .flatMap(detalleId -> db.sql("""
+                                    UPDATE inventarios SET stock_reservado=stock_reservado+:cantidad
+                                    WHERE id_producto=:producto AND stock_actual-stock_reservado>=:cantidad
+                                    """).bind("cantidad", l.cantidad()).bind("producto", l.productoId()).fetch().rowsUpdated()
+                            .flatMap(n -> n == 1 ? Mono.empty() : Mono.error(new IllegalArgumentException("Stock insuficiente concurrente")))
+                            .then(insertarMovimiento(l, clienteId, orderId, detalleId, "RESERVA", l.stockAntes(), l.stockAntes(),
+                                    l.stockReservado(), l.stockReservado() + l.cantidad(), "Reserva por pedido " + orderId)));
+        }).then();
+    }
+
+
+    private Mono<Void> insertarMovimiento(
+            Linea l,
+            Long user,
+            Long order,
+            Long detail,
+            String tipo,
+            int fisicoAntes,
+            int fisicoDespues,
+            int reservadoAntes,
+            int reservadoDespues,
+            String motivo) {
+
+        int cantidad = switch (tipo) {
+            case "ENTRADA", "SALIDA",
+                 "AJUSTE_POSITIVO", "AJUSTE_NEGATIVO" -> Math.abs(fisicoDespues - fisicoAntes);
+
+            case "RESERVA", "LIBERACION" -> Math.abs(reservadoDespues - reservadoAntes);
+
+            default -> throw new IllegalArgumentException(
+                    "Tipo de movimiento no soportado: " + tipo);
+        };
+
+        if (cantidad <= 0) {
+            return Mono.error(new IllegalArgumentException(
+                    "La cantidad del movimiento debe ser mayor que cero"));
+        }
+
+        return db.sql("""
+                        INSERT INTO movimientos_inventario(
+                            id_producto,
+                            id_usuario,
+                            id_orden,
+                            id_detalle_orden,
+                            tipo_movimiento,
+                            cantidad,
+                            stock_fisico_anterior,
+                            stock_fisico_posterior,
+                            stock_reservado_anterior,
+                            stock_reservado_posterior,
+                            motivo
+                        )
+                        VALUES(
+                            :producto,
+                            :usuario,
+                            :orden,
+                            :detalle,
+                            :tipo,
+                            :cantidad,
+                            :fa,
+                            :fd,
+                            :ra,
+                            :rd,
+                            :motivo
+                        )
+                        """)
+                .bind("producto", l.productoId())
+                .bind("usuario", user)
+                .bind("orden", order)
+                .bind("detalle", detail)
+                .bind("tipo", tipo)
+                .bind("cantidad", cantidad)
+                .bind("fa", fisicoAntes)
+                .bind("fd", fisicoDespues)
+                .bind("ra", reservadoAntes)
+                .bind("rd", reservadoDespues)
+                .bind("motivo", motivo)
+                .fetch()
+                .rowsUpdated()
+                .then();
+    }
+
+
+    private Mono<Void> guardarDescuentos(Long order, BigDecimal subtotal, List<Map<String, Object>> descuentos) {
+        return Flux.fromIterable(descuentos).concatMap(d -> {
+            Descuento r = (Descuento) d.get("regla");
+            return db.sql("""
+                            INSERT INTO descuentos_orden(id_orden,id_regla_descuento,codigo_regla_snapshot,
+                             nombre_regla_snapshot,tipo_descuento_snapshot,porcentaje_aplicado,base_calculo,valor_descontado)
+                            VALUES(:orden,:regla,:codigo,:nombre,:tipo,:porcentaje,:base,:valor)
+                            """).bind("orden", order).bind("regla", r.id()).bind("codigo", r.codigo()).bind("nombre", r.nombre())
+                    .bind("tipo", r.tipo()).bind("porcentaje", d.get("porcentaje")).bind("base", d.get("base"))
+                    .bind("valor", d.get("valor")).fetch().rowsUpdated();
+        }).then();
+    }
+
+    @Override
+    public Mono<Orden> consultar(Long id, Long solicitante, boolean admin) {
+        String filtro = admin ? "" : " AND o.id_usuario=:solicitante";
+        DatabaseClient.GenericExecuteSpec q = db.sql("""
+                SELECT o.id_orden,o.numero_orden,o.id_usuario,o.id_estado_orden,e.codigo estado,
+                 o.destinatario_entrega,o.telefono_entrega,o.direccion_entrega,o.ciudad_entrega,
+                 o.departamento_entrega,o.subtotal,o.total_descuentos,o.total,o.fecha_orden,o.fecha_actualizacion
+                FROM ordenes o JOIN estados_ordenes e ON e.id_estado_orden=o.id_estado_orden
+                WHERE o.id_orden=:id
+                """ + filtro).bind("id", id);
+        if (!admin) q = q.bind("solicitante", solicitante);
+        return q.map((r, m) -> mapOrden(r)).one()
+                .switchIfEmpty(Mono.error(new RecursoNoEncontradoException("Pedido no encontrado")))
+                .flatMap(o -> cargarDetalles(o));
+    }
+
+    @Override
+    public Flux<Orden> listar(Long solicitante, boolean admin) {
+        String filtro = admin ? "" : " WHERE o.id_usuario=:solicitante";
+        DatabaseClient.GenericExecuteSpec q = db.sql("""
+                SELECT o.id_orden,o.numero_orden,o.id_usuario,o.id_estado_orden,e.codigo estado,
+                 o.destinatario_entrega,o.telefono_entrega,o.direccion_entrega,o.ciudad_entrega,
+                 o.departamento_entrega,o.subtotal,o.total_descuentos,o.total,o.fecha_orden,o.fecha_actualizacion
+                FROM ordenes o JOIN estados_ordenes e ON e.id_estado_orden=o.id_estado_orden
+                """ + filtro + " ORDER BY o.fecha_orden DESC LIMIT 100");
+        if (!admin) q = q.bind("solicitante", solicitante);
+        return q.map((r, m) -> mapOrden(r)).all().concatMap(this::cargarDetalles);
+    }
+
+    private Orden mapOrden(io.r2dbc.spi.Row r) {
+        Usuario u = Usuario.builder().id(r.get("id_usuario", Long.class)).build();
+        EstadoOrden e = EstadoOrden.builder().id(r.get("id_estado_orden", Long.class)).codigo(r.get("estado", String.class)).build();
+        return Orden.builder().id(r.get("id_orden", Long.class)).numero(r.get("numero_orden", String.class))
+                .cliente(u).estado(e).nombreDestinatario(r.get("destinatario_entrega", String.class))
+                .telefonoEntrega(r.get("telefono_entrega", String.class)).direccionEntrega(r.get("direccion_entrega", String.class))
+                .ciudadEntrega(r.get("ciudad_entrega", String.class)).departamentoEntrega(r.get("departamento_entrega", String.class))
+                .subtotal(r.get("subtotal", BigDecimal.class)).descuentoTotal(r.get("total_descuentos", BigDecimal.class))
+                .total(r.get("total", BigDecimal.class)).fechaCreacion(r.get("fecha_orden", LocalDateTime.class))
+                .fechaActualizacion(r.get("fecha_actualizacion", LocalDateTime.class)).build();
+    }
+
+    private Mono<Orden> cargarDetalles(Orden o) {
+        return db.sql("""
+                        SELECT id_detalle_orden,id_producto,sku_snapshot,nombre_producto_snapshot,cantidad,
+                         precio_unitario,descuento_linea,total_linea
+                        FROM detalles_orden WHERE id_orden=:id ORDER BY id_detalle_orden
+                        """).bind("id", o.getId()).map((r, m) -> DetalleOrden.builder().id(r.get("id_detalle_orden", Long.class))
+                        .producto(Producto.builder().id(r.get("id_producto", Long.class)).build())
+                        .skuProducto(r.get("sku_snapshot", String.class)).nombreProducto(r.get("nombre_producto_snapshot", String.class))
+                        .cantidad(r.get("cantidad", Integer.class)).precioUnitario(r.get("precio_unitario", BigDecimal.class))
+                        .subtotal(r.get("precio_unitario", BigDecimal.class).multiply(BigDecimal.valueOf(r.get("cantidad", Integer.class))))
+                        .porcentajeDescuento(BigDecimal.ZERO).total(r.get("total_linea", BigDecimal.class)).build()).all()
+                .collectList().map(detalles -> {
+                    o.setDetalles(detalles);
+                    return o;
+                });
+    }
+
+    @Override
+    public Mono<Orden> confirmar(Long id, Long actor, boolean admin) {
+        return tx.ejecutar(() -> obtenerEstado(id, actor, admin).flatMap(o -> {
+            if (!"PENDIENTE".equals(o.getEstado().getCodigo()))
+                return Mono.error(new IllegalArgumentException("Solo se pueden confirmar pedidos pendientes"));
+            return consumirReservas(id, actor)
+                    .then(actualizarEstado(id, "CONFIRMADA", "fecha_confirmacion"))
+                    .then(auditar(actor, id, "CONFIRMACION_PEDIDO", Map.of("estado", "PENDIENTE"), Map.of("estado", "CONFIRMADA")))
+                    .then(consultar(id, actor, admin));
+        }));
+    }
+
+    @Override
+    public Mono<Orden> cancelar(Long id, Long actor, boolean admin) {
+        return tx.ejecutar(() -> obtenerEstado(id, actor, admin)
+                .flatMap(o -> {
+                    String actual = o.getEstado().getCodigo();
+                    if (!Set.of("PENDIENTE", "CONFIRMADA").contains(actual))
+                        return Mono.error(new IllegalArgumentException("Solo se pueden cancelar pedidos pendientes o confirmados"));
+                    Mono<Void> reversar = "PENDIENTE".equals(actual)
+                            ? liberarReservas(id, actor)
+                            : reingresarStockConfirmado(id, actor);
+                    return reversar.then(actualizarEstado(id, "CANCELADA", "fecha_cancelacion"))
+                            .then(auditar(actor, id, "CANCELACION_PEDIDO", Map.of("estado", actual), Map.of("estado", "CANCELADA")))
+                            .then(consultar(id, actor, admin));
+                }));
+    }
+
+    @Override
+    public Mono<Orden> completar(Long id, Long actor, boolean admin) {
+        return tx.ejecutar(() -> obtenerEstado(id, actor, admin).flatMap(o -> {
+            if (!"EN_PREPARACION".equals(o.getEstado().getCodigo()))
+                return Mono.error(new IllegalArgumentException("El pedido debe estar EN_PREPARACION para completarse"));
+            return actualizarEstado(id, "COMPLETADA", "fecha_completada")
+                    .then(auditar(actor, id, "COMPLETAR_PEDIDO", Map.of("estado", "EN_PREPARACION"), Map.of("estado", "COMPLETADA")))
+                    .then(consultar(id, actor, admin));
+        }));
+    }
+
+    @Override
+    public Mono<Orden> preparar(Long id, Long actor, boolean admin) {
+        return cambiarEstado(id, actor, admin, "CONFIRMADA", "EN_PREPARACION", "PREPARAR_PEDIDO");
+    }
+
+    private Mono<Orden> cambiarEstado(Long id, Long actor, boolean admin, String esperado, String nuevo, String accion) {
+        return tx.ejecutar(() -> obtenerEstado(id, actor, admin).flatMap(o -> {
+            if (!esperado.equals(o.getEstado().getCodigo()))
+                return Mono.error(new IllegalArgumentException("El pedido debe estar en estado " + esperado));
+            return actualizarEstado(id, nuevo, null)
+                    .then(auditar(actor, id, accion, Map.of("estado", esperado), Map.of("estado", nuevo)))
+                    .then(consultar(id, actor, admin));
+        }));
+    }
+
+    private Mono<Orden> obtenerEstado(Long id, Long actor, boolean admin) {
+        return consultar(id, actor, admin);
+    }
+
+    private Mono<Void> actualizarEstado(Long id, String estado, String fecha) {
+        String columna = fecha == null ? "fecha_actualizacion" : fecha;
+        String sql = "UPDATE ordenes o JOIN estados_ordenes e ON e.codigo=:estado SET o.id_estado_orden=e.id_estado_orden" +
+                (fecha == null ? "" : ",o." + columna + "=CURRENT_TIMESTAMP(6)") + " WHERE o.id_orden=:id";
+        return db.sql(sql).bind("estado", estado).bind("id", id).fetch().rowsUpdated().then();
+    }
+
+    private Mono<Void> reingresarStockConfirmado(Long order, Long actor) {
+        return db.sql("""
+                        SELECT d.id_producto,d.id_detalle_orden,d.cantidad,i.stock_actual,i.stock_reservado,
+                               p.sku,p.nombre,p.precio_venta
+                        FROM detalles_orden d JOIN inventarios i ON i.id_producto=d.id_producto
+                        JOIN productos p ON p.id_producto=d.id_producto
+                        WHERE d.id_orden=:orden FOR UPDATE
+                        """).bind("orden", order)
+                .map((r, m) -> new Linea(r.get("id_producto", Long.class), r.get("cantidad", Integer.class),
+                        r.get("sku", String.class), r.get("nombre", String.class), r.get("precio_venta", BigDecimal.class),
+                        r.get("id_detalle_orden", Long.class), r.get("stock_actual", Integer.class),
+                        r.get("stock_reservado", Integer.class))).all()
+                .concatMap(l -> db.sql("""
+                                UPDATE inventarios SET stock_actual=stock_actual+:cantidad
+                                WHERE id_producto=:producto
+                                """).bind("cantidad", l.cantidad()).bind("producto", l.productoId()).fetch().rowsUpdated()
+                        .then(insertarMovimiento(l, actor, order, l.detalleId(), "ENTRADA",
+                                l.stockAntes(), l.stockAntes() + l.cantidad(), l.stockReservado(), l.stockReservado(),
+                                "Reingreso por cancelación de pedido confirmado " + order)))
+                .then();
+    }
+
+    private Mono<Void> consumirReservas(Long order, Long actor) {
+        return db.sql("""
+                        SELECT d.id_producto,d.id_detalle_orden,d.cantidad,i.stock_actual,i.stock_reservado,
+                               p.sku,p.nombre,p.precio_venta
+                        FROM detalles_orden d
+                        JOIN inventarios i ON i.id_producto=d.id_producto
+                        JOIN productos p ON p.id_producto=d.id_producto
+                        WHERE d.id_orden=:orden
+                        FOR UPDATE
+                        """).bind("orden", order)
+                .map((r, m) -> new Linea(r.get("id_producto", Long.class), r.get("cantidad", Integer.class),
+                        r.get("sku", String.class), r.get("nombre", String.class), r.get("precio_venta", BigDecimal.class),
+                        r.get("id_detalle_orden", Long.class), r.get("stock_actual", Integer.class),
+                        r.get("stock_reservado", Integer.class))).all()
+                .concatMap(l -> {
+                    if (l.stockReservado() < l.cantidad() || l.stockAntes() < l.cantidad())
+                        return Mono.error(new IllegalStateException("La reserva del pedido no es consistente"));
+                    return db.sql("""
+                                    UPDATE inventarios
+                                    SET stock_actual=stock_actual-:cantidad,
+                                        stock_reservado=stock_reservado-:cantidad
+                                    WHERE id_producto=:producto
+                                    """).bind("cantidad", l.cantidad()).bind("producto", l.productoId()).fetch().rowsUpdated()
+                            .then(insertarMovimiento(l, actor, order, l.detalleId(), "SALIDA",
+                                    l.stockAntes(), l.stockAntes() - l.cantidad(),
+                                    l.stockReservado(), l.stockReservado() - l.cantidad(),
+                                    "Consumo de reserva por confirmación de pedido " + order));
+                }).then();
+    }
+
+    private Mono<Void> liberarReservas(Long order, Long actor) {
+        return db.sql("""
+                        SELECT d.id_producto,d.id_detalle_orden,d.cantidad,i.stock_actual,i.stock_reservado
+                        FROM detalles_orden d JOIN inventarios i ON i.id_producto=d.id_producto
+                        WHERE d.id_orden=:orden FOR UPDATE
+                        """).bind("orden", order).map((r, m) -> new Object[]{r.get("id_producto", Long.class),
+                        r.get("id_detalle_orden", Long.class), r.get("cantidad", Integer.class),
+                        r.get("stock_actual", Integer.class), r.get("stock_reservado", Integer.class)}).all()
+                .concatMap(v -> {
+                    Long p = (Long) v[0], d = (Long) v[1];
+                    int c = (Integer) v[2], fis = (Integer) v[3], res = (Integer) v[4];
+                    if (res < c)
+                        return Mono.error(new IllegalStateException("La reserva del pedido no es consistente"));
+                    return db.sql("UPDATE inventarios SET stock_reservado=stock_reservado-:c WHERE id_producto=:p")
+                            .bind("c", c).bind("p", p).fetch().rowsUpdated()
+                            .then(insertarMovimiento(new Linea(p, c, "", "", BigDecimal.ZERO, null, fis, res), actor, order, d, "LIBERACION", fis, fis, res, res - c, "Liberación por cancelación de pedido " + order));
+                }).then();
+    }
+
+    private Mono<Void> auditar(Long actor, Long id, String accion, Map<String, Object> antes, Map<String, Object> despues) {
+        return db.sql("""
+                        INSERT INTO auditoria(id_usuario,accion,entidad,identificador_registro,datos_anteriores,datos_nuevos)
+                        VALUES(:actor,:accion,'PEDIDO',:id,CAST(:antes AS JSON),CAST(:despues AS JSON))
+                        """).bind("actor", actor).bind("accion", accion).bind("id", id.toString())
+                .bind("antes", json(antes)).bind("despues", json(despues)).fetch().rowsUpdated().then();
+    }
+
+    private String json(Map<String, Object> m) {
+        StringBuilder b = new StringBuilder("{");
+        int i = 0;
+        for (var e : m.entrySet()) {
+            if (i++ > 0) b.append(",");
+            b.append('"').append(e.getKey()).append('"').append(":");
+            Object v = e.getValue();
+            b.append(v instanceof Number ? v.toString() : "\"" + String.valueOf(v).replace("\"", "\\\"") + "\"");
+        }
+        return b.append("}").toString();
+    }
+}
