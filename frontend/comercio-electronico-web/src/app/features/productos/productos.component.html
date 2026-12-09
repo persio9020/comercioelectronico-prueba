@@ -35,9 +35,17 @@
         <div><span class="eyebrow">CATÁLOGO COMERCIAL</span>
           <h1>Productos</h1>
           <p class="module-description">Consulta y encuentra fácilmente los productos registrados.</p></div>
-        <div class="products-count"><strong>{{ totalElementos }}</strong><span>productos encontrados</span></div>
+        <div class="products-heading-actions">
+          <div class="products-count"><strong>{{ totalElementos }}</strong><span>productos encontrados</span></div>
+          @if (auth.isAdministrator()) {
+            <button class="filter-submit" type="button" (click)="abrirCrear()">＋ Nuevo producto</button>
+          }
+        </div>
       </div>
 
+      @if (mensajeExito) {
+        <div class="crud-success" role="status"><span>{{ mensajeExito }}</span><button type="button" (click)="descartarMensaje()" aria-label="Cerrar mensaje">×</button></div>
+      }
       @if (catalogosError) {
         <div class="catalog-warning">{{ catalogosError }}</div>
       }
@@ -155,9 +163,14 @@
                     </td>
                     <td class="date-cell">{{ producto.fechaCreacion | date:'dd/MM/yyyy':'':'es-CO' }}</td>
                     <td>
-                      <button class="row-action" type="button" (click)="verDetalle(producto)"
-                              [attr.aria-label]="'Ver producto ' + producto.nombre" title="Ver detalle">⋯
-                      </button>
+                      <div class="product-row-actions">
+                        <button class="row-action" type="button" (click)="verDetalle(producto)"
+                                [attr.aria-label]="'Ver producto ' + producto.nombre" title="Ver detalle">Ver</button>
+                        @if (auth.isAdministrator() && producto.estado === 'ACTIVO') {
+                          <button class="row-action" type="button" (click)="abrirEdicion(producto)" title="Editar producto">Editar</button>
+                          <button class="row-action row-action-danger" type="button" (click)="desactivarProducto(producto)" title="Desactivar producto">Desactivar</button>
+                        }
+                      </div>
                     </td>
                   </tr>
                 }
@@ -176,6 +189,29 @@
           </div>
         }
       </section>
+
+      @if (modalFormularioAbierto) {
+        <div class="product-detail-backdrop" (click)="cerrarFormulario()">
+          <section class="product-detail-panel product-form-panel" role="dialog" aria-modal="true" aria-labelledby="productFormTitle" (click)="$event.stopPropagation()">
+            <div class="detail-header">
+              <div><span class="eyebrow">GESTIÓN DEL CATÁLOGO</span><h2 id="productFormTitle">{{ modoEdicion ? 'Editar producto' : 'Nuevo producto' }}</h2></div>
+              <button type="button" class="detail-close" (click)="cerrarFormulario()" [disabled]="guardando" aria-label="Cerrar">×</button>
+            </div>
+            @if (errorFormulario) { <div class="crud-error" role="alert">{{ errorFormulario }}</div> }
+            <form class="product-form" #productoForm="ngForm" (ngSubmit)="guardarProducto()">
+              <div class="product-form-grid">
+                <div class="filter-field"><label for="formSku">SKU *</label><input id="formSku" name="sku" [(ngModel)]="formulario.sku" required maxlength="80" placeholder="Ej. SAMSUNG-S26-001"></div>
+                <div class="filter-field"><label for="formNombre">Nombre *</label><input id="formNombre" name="nombre" [(ngModel)]="formulario.nombre" required maxlength="180" placeholder="Nombre del producto"></div>
+                <div class="filter-field"><label for="formPrecio">Precio de venta *</label><input id="formPrecio" name="precioVenta" type="number" [(ngModel)]="formulario.precioVenta" required min="0" step="0.01"></div>
+                <div class="filter-field"><label for="formCategoria">Categoría *</label><select id="formCategoria" name="categoriaId" [(ngModel)]="formulario.categoriaId" required><option [ngValue]="0" disabled>Selecciona una categoría</option>@for (categoria of categorias; track categoria.id) { <option [ngValue]="categoria.id">{{ categoria.nombre }}</option> }</select></div>
+                <div class="filter-field"><label for="formMarca">Marca *</label><select id="formMarca" name="marcaId" [(ngModel)]="formulario.marcaId" required><option [ngValue]="0" disabled>Selecciona una marca</option>@for (marca of marcas; track marca.id) { <option [ngValue]="marca.id">{{ marca.nombre }}</option> }</select></div>
+                <div class="filter-field product-description-field"><label for="formDescripcion">Descripción</label><textarea id="formDescripcion" name="descripcion" [(ngModel)]="formulario.descripcion" maxlength="10000" rows="3" placeholder="Descripción del producto (opcional)"></textarea></div>
+              </div>
+              <div class="product-form-actions"><button class="text-button" type="button" (click)="cerrarFormulario()" [disabled]="guardando">Cancelar</button><button class="filter-submit" type="submit" [disabled]="guardando || productoForm.invalid">{{ guardando ? 'Guardando...' : (modoEdicion ? 'Guardar cambios' : 'Crear producto') }}</button></div>
+            </form>
+          </section>
+        </div>
+      }
 
       @if (productoSeleccionado) {
         <div class="product-detail-backdrop" (click)="cerrarDetalle()">

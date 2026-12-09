@@ -1,0 +1,82 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="sidebar-brand" routerLink="/dashboard"><span class="brand-mark">C</span><span>Comercio<span class="brand-light">Pro</span></span></a>
+    <div class="nav-caption">MENÚ PRINCIPAL</div>
+    <nav class="main-nav">
+      <a class="nav-link" routerLink="/dashboard"><span>▦</span> Resumen</a>
+      <a class="nav-link" routerLink="/productos"><span>▣</span> Productos</a>
+      <a class="nav-link active" routerLink="/inventario"><span>▤</span> Inventario</a>
+      <a class="nav-link" routerLink="/pedidos"><span>▧</span> Pedidos</a>
+      @if (auth.isAdministrator()) { <a class="nav-link" routerLink="/usuarios"><span>♙</span> Usuarios</a> }
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="help-card"><span class="help-icon">?</span><strong>¿Necesitas ayuda?</strong><p>Consulta la documentación de la plataforma.</p></div>
+      <button class="logout-button" type="button" (click)="logout()">↪ &nbsp; Cerrar sesión</button>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb"><a routerLink="/dashboard">Principal</a><span>/</span><strong>Inventario</strong></div>
+      <div class="topbar-user"><div class="avatar">{{ initials }}</div><div><strong>{{ auth.session()?.nombre }}</strong><small>Administrador</small></div></div>
+    </header>
+
+    <section class="page-content inventory-page">
+      <div class="inventory-heading">
+        <div><span class="eyebrow">CONTROL DE EXISTENCIAS</span><h1>Inventario</h1><p class="module-description">Consulta existencias y registra entradas, salidas y ajustes manuales.</p></div>
+        <button class="primary-button" type="button" [disabled]="!productoId || cargandoInventario" (click)="abrirAjuste()">＋ Registrar movimiento</button>
+      </div>
+
+      @if (error) { <div class="alert alert-error" role="alert">{{ error }}</div> }
+      @if (mensaje) { <div class="alert alert-success" role="status">{{ mensaje }}</div> }
+
+      <section class="inventory-filter card-surface">
+        <div class="filter-field"><label for="productoInventario">Producto</label>
+          <select id="productoInventario" name="productoId" [(ngModel)]="productoId" (ngModelChange)="seleccionarProducto()" [disabled]="cargandoProductos">
+            @for (producto of productos; track producto.id) { <option [ngValue]="producto.id">{{ producto.nombre }} · {{ producto.sku }}</option> }
+          </select>
+        </div>
+        @if (cargandoProductos) { <span class="muted-message">Cargando productos...</span> }
+        @if (!cargandoProductos && productos.length === 0) { <span class="muted-message">No hay productos activos para consultar.</span> }
+      </section>
+
+      @if (cargandoInventario) {
+        <div class="inventory-state card-surface"><span class="loading-spinner"></span><strong>Consultando inventario...</strong></div>
+      } @else if (inventario) {
+        <div class="stock-grid">
+          <article class="stock-card"><span class="stock-label">Stock físico</span><strong>{{ inventario.stockActual }}</strong><small>Unidades registradas</small></article>
+          <article class="stock-card"><span class="stock-label">Stock reservado</span><strong>{{ inventario.stockReservado }}</strong><small>Unidades comprometidas en pedidos</small></article>
+          <article class="stock-card stock-available"><span class="stock-label">Stock disponible</span><strong>{{ inventario.stockDisponible }}</strong><small>Unidades disponibles para venta</small></article>
+        </div>
+
+        <section class="movement-card card-surface">
+          <div class="section-heading"><div><h2>Historial de movimientos</h2><p>Movimientos registrados para {{ productoSeleccionado?.nombre }}.</p></div><span class="movement-count">{{ movimientos.length }} movimientos</span></div>
+          @if (movimientos.length === 0) {
+            <div class="empty-state"><span>▤</span><strong>Sin movimientos registrados</strong><p>Los movimientos de inventario aparecerán aquí.</p></div>
+          } @else {
+            <div class="table-scroll"><table class="movement-table"><thead><tr><th>FECHA</th><th>TIPO</th><th>CANTIDAD</th><th>STOCK FÍSICO</th><th>RESERVADO</th><th>MOTIVO</th></tr></thead><tbody>
+              @for (movimiento of movimientos; track movimiento.id) {
+                <tr><td>{{ movimiento.fechaMovimiento | date:'dd/MM/yyyy HH:mm':'':'es-CO' }}</td><td><span class="movement-type" [class.movement-in]="movimiento.tipoMovimiento === 'ENTRADA' || movimiento.tipoMovimiento === 'AJUSTE_POSITIVO'" [class.movement-out]="movimiento.tipoMovimiento === 'SALIDA' || movimiento.tipoMovimiento === 'AJUSTE_NEGATIVO'">{{ etiquetaMovimiento(movimiento.tipoMovimiento) }}</span></td><td>{{ movimiento.cantidad }}</td><td>{{ movimiento.stockFisicoAnterior }} → {{ movimiento.stockFisicoPosterior }}</td><td>{{ movimiento.stockReservadoAnterior }} → {{ movimiento.stockReservadoPosterior }}</td><td>{{ movimiento.motivo || '—' }}</td></tr>
+              }
+            </tbody></table></div>
+          }
+        </section>
+      }
+    </section>
+  </main>
+</div>
+
+@if (mostrarFormulario) {
+  <div class="modal-backdrop" (click)="cerrarAjuste()">
+    <section class="adjustment-modal" role="dialog" aria-modal="true" aria-labelledby="adjustmentTitle" (click)="$event.stopPropagation()">
+      <header class="modal-header"><div><span class="eyebrow">GESTIÓN DE EXISTENCIAS</span><h2 id="adjustmentTitle">Registrar movimiento</h2><p>{{ productoSeleccionado?.nombre }}</p></div><button type="button" class="modal-close" aria-label="Cerrar" (click)="cerrarAjuste()">×</button></header>
+      <form (ngSubmit)="registrarAjuste()">
+        <div class="form-field"><label for="tipoMovimiento">Tipo de movimiento</label><select id="tipoMovimiento" name="tipoMovimiento" [(ngModel)]="ajuste.tipoMovimiento" required>@for (tipo of tiposMovimiento; track tipo.valor) { <option [value]="tipo.valor">{{ tipo.etiqueta }}</option> }</select><small>{{ tiposMovimiento.find(t => t.valor === ajuste.tipoMovimiento)?.ayuda }}</small></div>
+        <div class="form-field"><label for="cantidadMovimiento">Cantidad</label><input id="cantidadMovimiento" name="cantidad" type="number" min="1" step="1" [(ngModel)]="ajuste.cantidad" required></div>
+        <div class="form-field"><label for="motivoMovimiento">Motivo <span>(opcional)</span></label><textarea id="motivoMovimiento" name="motivo" rows="3" maxlength="255" [(ngModel)]="ajuste.motivo" placeholder="Describe el motivo del movimiento..."></textarea><small>Máximo 255 caracteres.</small></div>
+        @if (error) { <div class="alert alert-error">{{ error }}</div> }
+        <div class="modal-actions"><button class="secondary-button" type="button" [disabled]="guardandoAjuste" (click)="cerrarAjuste()">Cancelar</button><button class="primary-button" type="submit" [disabled]="guardandoAjuste">{{ guardandoAjuste ? 'Guardando...' : 'Registrar movimiento' }}</button></div>
+      </form>
+    </section>
+  </div>
+}

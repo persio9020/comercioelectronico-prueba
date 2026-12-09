@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Categoria, FiltroProducto, Marca, Producto, ProductoPagina } from '../models/producto.model';
+import { Categoria, FiltroProducto, Marca, Producto, ProductoPagina, ProductoSolicitud } from '../models/producto.model';
 
 @Injectable({ providedIn: 'root' })
 export class ProductoService {
@@ -35,5 +35,17 @@ export class ProductoService {
 
   listarMarcas(): Observable<Marca[]> {
     return this.http.get<Marca[]>(`${this.api}/marcas`);
+  }
+
+  crear(solicitud: ProductoSolicitud): Observable<Producto> {
+    return this.http.post<Producto>(`${this.api}/productos`, solicitud);
+  }
+
+  actualizar(id: number, solicitud: ProductoSolicitud): Observable<Producto> {
+    return this.http.put<Producto>(`${this.api}/productos/${id}`, solicitud);
+  }
+
+  desactivar(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.api}/productos/${id}`);
   }
 }
