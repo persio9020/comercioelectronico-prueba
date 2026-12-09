@@ -53,15 +53,16 @@ Los movimientos quedan relacionados con `id_orden` y `id_detalle_orden`.
 
 ## Descuentos
 
-Se consultan las reglas activas en `reglas_descuento`. La ventana promocional se define con `fecha_inicio` y `fecha_fin` de la regla `PROMOCIONAL_10`. Si no están configuradas o el pedido está fuera del intervalo, no se aplica ningún descuento.
+Las reglas activas se consultan en `reglas_descuento`. La ventana promocional global se define con `fecha_inicio` y `fecha_fin` de la regla `PROMOCIONAL_10`. Los límites son inclusivos y se evalúan usando la zona horaria `America/Bogota`. Si las fechas no están configuradas o el pedido se registra fuera del intervalo, no se aplica ninguno de estos descuentos.
 
-Dentro de la ventana:
-- Se selecciona al azar entre la regla promocional del 10 % y la regla aleatoria del 50 % (esta última reemplaza a la promocional).
-- Si el cliente tiene al menos `CLIENTE_FRECUENTE_MINIMO_ORDENES` pedidos completados (por defecto 5), se suma el 5 % adicional.
-- El porcentaje combinado se limita al 100 %.
-- Cada descuento se guarda en `descuentos_orden` con datos snapshot.
+Dentro de la ventana promocional:
+- El sistema selecciona automáticamente cada pedido elegible con una probabilidad del 50 % mediante `SelectorPedidoAleatorioPort`.
+- Si el pedido es seleccionado, recibe el 50 % (`ALEATORIO_50`); si no es seleccionado, recibe el 10 % (`PROMOCIONAL_10`). Son descuentos principales excluyentes.
+- Si el cliente alcanza `CLIENTE_FRECUENTE_MINIMO_ORDENES` pedidos en estado `COMPLETADA` (por defecto 5), recibe un 5 % adicional sobre el saldo posterior al descuento principal.
+- Cada regla aplicada se guarda en `descuentos_orden` con su base de cálculo y valor descontado.
+- El descuento total se distribuye entre las líneas del pedido mediante el método de mayores residuos, de modo que la suma de `detalles_orden.descuento_linea` coincide exactamente con `ordenes.total_descuentos`, incluso con redondeos a centavos.
 
-Configurar la ventana en MySQL (ajustar fechas al periodo de la prueba):
+Configurar la ventana en MySQL (ajustar las fechas al periodo que se desea evaluar):
 
 ```sql
 UPDATE reglas_descuento
@@ -83,7 +84,7 @@ SET valor = '5'
 WHERE clave = 'CLIENTE_FRECUENTE_MINIMO_ORDENES';
 ```
 
-La selección aleatoria es una probabilidad 50/50 por pedido, ejecutada en la capa de aplicación de persistencia. Para una evaluación formal de aleatoriedad reproducible conviene extraerla a un puerto de dominio con generador inyectable.
+La selección aleatoria se encuentra detrás de un puerto de aplicación, con implementación en infraestructura. Esto permite sustituir el generador aleatorio por una implementación controlada al realizar pruebas deterministas.
 
 ## Consultas de verificación
 

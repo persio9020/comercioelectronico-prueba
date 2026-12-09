@@ -3,6 +3,7 @@ package co.com.comercioelectronico.infraestructura.persistencia.adaptador;
 import co.com.comercioelectronico.aplicacion.comun.puerto.salida.TransaccionPort;
 import co.com.comercioelectronico.aplicacion.pedido.modelo.CrearPedidoSolicitud;
 import co.com.comercioelectronico.aplicacion.pedido.puerto.salida.PedidoRepositorioPort;
+import co.com.comercioelectronico.aplicacion.pedido.puerto.salida.SelectorPedidoAleatorioPort;
 import co.com.comercioelectronico.dominio.enumeracion.TipoMovimientoInventario;
 import co.com.comercioelectronico.dominio.excepcion.RecursoNoEncontradoException;
 import co.com.comercioelectronico.dominio.modelo.*;
@@ -14,18 +15,21 @@ import reactor.core.publisher.Mono;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.ThreadLocalRandom;
 
 @Repository
 public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
     private final DatabaseClient db;
     private final TransaccionPort tx;
+    private final SelectorPedidoAleatorioPort selectorPedidoAleatorio;
 
-    public PedidoR2dbcAdapter(DatabaseClient db, TransaccionPort tx) {
+    public PedidoR2dbcAdapter(DatabaseClient db, TransaccionPort tx,
+                              SelectorPedidoAleatorioPort selectorPedidoAleatorio) {
         this.db = db;
         this.tx = tx;
+        this.selectorPedidoAleatorio = selectorPedidoAleatorio;
     }
 
     private record Linea(Long productoId, int cantidad, String sku, String nombre, BigDecimal precio,
@@ -33,6 +37,10 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
     }
 
     private record Descuento(Long id, String codigo, String nombre, String tipo, BigDecimal porcentaje) {
+    }
+
+    private record CuotaDescuento(Long productoId, long centavosBase, long centavosAsignados,
+                                  BigDecimal residuo) {
     }
 
     @Override
@@ -129,7 +137,7 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
     }
 
     private Mono<List<Map<String, Object>>> calcularDescuentos(Long clienteId, BigDecimal subtotal, List<Descuento> reglas) {
-        LocalDateTime ahora = LocalDateTime.now();
+        LocalDateTime ahora = LocalDateTime.now(ZoneId.of("America/Bogota"));
         // La promoción define la ventana global: sin fechas configuradas no se aplica ningún descuento.
         return db.sql("""
                         SELECT fecha_inicio,fecha_fin FROM reglas_descuento
@@ -151,10 +159,27 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                                             """).bind("cliente", clienteId).map((r, m) -> r.get("cantidad", Long.class)).one().defaultIfEmpty(0L)
                                     .map(completadas -> {
                                         List<Map<String, Object>> resultado = new ArrayList<>();
-                                        Descuento elegido = (random != null && ThreadLocalRandom.current().nextBoolean()) ? random : promo;
-                                        if (elegido != null) agregarDescuento(resultado, elegido, subtotal);
-                                        if (completadas >= minimo && frecuente != null)
-                                            agregarDescuento(resultado, frecuente, subtotal);
+
+                                        // Cada pedido dentro de la ventana tiene un 50 % de probabilidad
+                                        // de recibir el descuento aleatorio del 50 %. Los demás reciben el 10 %.
+                                        boolean seleccionadoAleatoriamente = random != null
+                                                && (promo == null || selectorPedidoAleatorio.seleccionarPedidoConDescuentoAleatorio());
+                                        Descuento elegido = seleccionadoAleatoriamente ? random : promo;
+
+                                        BigDecimal baseRestante = subtotal;
+                                        if (elegido != null) {
+                                            agregarDescuento(resultado, elegido, baseRestante);
+                                            BigDecimal descuentoPrincipal = (BigDecimal) resultado
+                                                    .get(resultado.size() - 1).get("valor");
+                                            baseRestante = baseRestante.subtract(descuentoPrincipal)
+                                                    .max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+                                        }
+
+                                        // El 5 % frecuente es adicional y se calcula sobre el saldo
+                                        // posterior al descuento principal, no sobre el subtotal original.
+                                        if (completadas >= minimo && frecuente != null && baseRestante.signum() > 0) {
+                                            agregarDescuento(resultado, frecuente, baseRestante);
+                                        }
                                         return resultado;
                                     }));
                 });
@@ -172,12 +197,19 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
     }
 
     private Mono<Void> guardarDetallesYReservar(Long orderId, Long clienteId, List<Linea> lineas, List<Map<String, Object>> descuentos) {
-        BigDecimal porcentajeTotal = descuentos.stream().map(d -> (BigDecimal) d.get("porcentaje"))
-                .reduce(BigDecimal.ZERO, BigDecimal::add).min(new BigDecimal("100"));
+        BigDecimal subtotalPedido = lineas.stream()
+                .map(l -> l.precio().multiply(BigDecimal.valueOf(l.cantidad())).setScale(2, RoundingMode.HALF_UP))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal descuentoPedido = descuentos.stream()
+                .map(d -> (BigDecimal) d.get("valor"))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).setScale(2, RoundingMode.HALF_UP);
+        Map<Long, BigDecimal> descuentosPorProducto = distribuirDescuentoPorLinea(
+                lineas, subtotalPedido, descuentoPedido);
+
         return Flux.fromIterable(lineas).concatMap(l -> {
             BigDecimal sub = l.precio().multiply(BigDecimal.valueOf(l.cantidad())).setScale(2, RoundingMode.HALF_UP);
-            BigDecimal desc = sub.multiply(porcentajeTotal).divide(new BigDecimal("100"), 2, RoundingMode.HALF_UP);
-            BigDecimal total = sub.subtract(desc);
+            BigDecimal desc = descuentosPorProducto.getOrDefault(l.productoId(), BigDecimal.ZERO.setScale(2));
+            BigDecimal total = sub.subtract(desc).setScale(2, RoundingMode.HALF_UP);
             return db.sql("""
                             INSERT INTO detalles_orden(id_orden,id_producto,nombre_producto_snapshot,sku_snapshot,
                               cantidad,precio_unitario,subtotal_linea,descuento_linea,total_linea)
@@ -198,6 +230,60 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
         }).then();
     }
 
+
+    /**
+     * Distribuye el descuento total de la orden entre sus líneas usando el método
+     * de mayores residuos. Así, la suma de descuento_linea coincide exactamente
+     * con ordenes.total_descuentos, incluso cuando hay redondeos a centavos.
+     */
+    private Map<Long, BigDecimal> distribuirDescuentoPorLinea(
+            List<Linea> lineas, BigDecimal subtotalPedido, BigDecimal descuentoPedido) {
+
+        Map<Long, BigDecimal> resultado = new LinkedHashMap<>();
+        for (Linea linea : lineas) {
+            resultado.put(linea.productoId(), BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
+        }
+
+        long subtotalCentavos = subtotalPedido.movePointRight(2).longValueExact();
+        long descuentoCentavos = descuentoPedido.movePointRight(2).longValueExact();
+        if (subtotalCentavos <= 0 || descuentoCentavos <= 0) {
+            return resultado;
+        }
+        if (descuentoCentavos > subtotalCentavos) {
+            throw new IllegalArgumentException("El descuento de la orden no puede superar el subtotal");
+        }
+
+        List<CuotaDescuento> cuotas = new ArrayList<>();
+        long centavosAsignados = 0;
+        for (Linea linea : lineas) {
+            BigDecimal subtotalLinea = linea.precio().multiply(BigDecimal.valueOf(linea.cantidad()))
+                    .setScale(2, RoundingMode.HALF_UP);
+            long baseCentavos = subtotalLinea.movePointRight(2).longValueExact();
+            BigDecimal cuotaExacta = BigDecimal.valueOf(descuentoCentavos)
+                    .multiply(BigDecimal.valueOf(baseCentavos))
+                    .divide(BigDecimal.valueOf(subtotalCentavos), 12, RoundingMode.DOWN);
+            long cuotaEntera = cuotaExacta.setScale(0, RoundingMode.DOWN).longValueExact();
+            BigDecimal residuo = cuotaExacta.subtract(BigDecimal.valueOf(cuotaEntera));
+            cuotas.add(new CuotaDescuento(linea.productoId(), baseCentavos, cuotaEntera, residuo));
+            centavosAsignados += cuotaEntera;
+        }
+
+        long centavosPendientes = descuentoCentavos - centavosAsignados;
+        List<CuotaDescuento> ordenadas = cuotas.stream()
+                .sorted(Comparator.comparing(CuotaDescuento::residuo).reversed())
+                .toList();
+        Map<Long, Long> asignacionFinal = new HashMap<>();
+        cuotas.forEach(c -> asignacionFinal.put(c.productoId(), c.centavosAsignados()));
+
+        for (int i = 0; i < centavosPendientes; i++) {
+            CuotaDescuento cuota = ordenadas.get(i);
+            asignacionFinal.compute(cuota.productoId(), (id, actual) -> actual + 1);
+        }
+
+        asignacionFinal.forEach((productoId, centavos) ->
+                resultado.put(productoId, BigDecimal.valueOf(centavos).movePointLeft(2).setScale(2)));
+        return resultado;
+    }
 
     private Mono<Void> insertarMovimiento(
             Linea l,
