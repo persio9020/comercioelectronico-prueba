@@ -20,6 +20,7 @@ public class ConfiguracionSeguridadApi {
                         .pathMatchers("/api/v1/auth/**").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/v1/usuarios").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/productos", "/api/v1/productos/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/categorias", "/api/v1/marcas").permitAll()
                         .pathMatchers(HttpMethod.GET, "/api/v1/productos/*/inventario").permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/v1/productos/**").hasRole("ADMINISTRADOR")
                         .pathMatchers(HttpMethod.PUT, "/api/v1/productos/**").hasRole("ADMINISTRADOR")
