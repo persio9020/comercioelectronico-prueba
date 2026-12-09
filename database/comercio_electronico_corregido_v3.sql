@@ -5,9 +5,6 @@
 -- Zona horaria de almacenamiento: UTC
 -- Moneda: COP
 --
--- Script inicial basado en las decisiones funcionales aprobadas.
--- Ejecutar en un entorno de desarrollo. Revisar credenciales y
--- permisos antes de utilizarlo en otros ambientes.
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS comercio_electronico
