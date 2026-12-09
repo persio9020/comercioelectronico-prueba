@@ -2,10 +2,14 @@ package co.com.comercioelectronico.dominio.regla;
 
 import co.com.comercioelectronico.dominio.excepcion.EstadoOperacionInvalidoException;
 import co.com.comercioelectronico.dominio.modelo.EstadoOrden;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.util.stream.Stream;
+
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ReglaPedidoTest {
 
@@ -15,43 +19,29 @@ class ReglaPedidoTest {
         return EstadoOrden.builder().codigo(codigo).build();
     }
 
-    @Test
-    void debePermitirTransicionDePendienteAConfirmada() {
-        EstadoOrden actual = estado("PENDIENTE");
-        EstadoOrden destino = estado("CONFIRMADA");
-        assertThatCode(() -> regla.validarTransicion(actual, destino))
-                .doesNotThrowAnyException();
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("transiciones")
+    void validaTransicionesDePedido(String escenario, String codigoActual,
+                                    String codigoDestino, boolean permitida) {
+        EstadoOrden actual = estado(codigoActual);
+        EstadoOrden destino = estado(codigoDestino);
+
+        if (permitida) {
+            assertThatCode(() -> regla.validarTransicion(actual, destino))
+                    .doesNotThrowAnyException();
+        } else {
+            assertThatThrownBy(() -> regla.validarTransicion(actual, destino))
+                    .isInstanceOf(EstadoOperacionInvalidoException.class);
+        }
     }
 
-    @Test
-    void debePermitirCancelarPedidoPendiente() {
-        EstadoOrden actual = estado("PENDIENTE");
-        EstadoOrden destino = estado("CANCELADA");
-        assertThatCode(() -> regla.validarTransicion(actual, destino))
-                .doesNotThrowAnyException();
-    }
-
-    @Test
-    void debePermitirTransicionDePreparacionACompletada() {
-        EstadoOrden actual = estado("EN_PREPARACION");
-        EstadoOrden destino = estado("COMPLETADA");
-        assertThatCode(() -> regla.validarTransicion(actual, destino))
-                .doesNotThrowAnyException();
-    }
-
-    @Test
-    void debeRechazarTransicionDesdePedidoCompletado() {
-        EstadoOrden actual = estado("COMPLETADA");
-        EstadoOrden destino = estado("CANCELADA");
-        assertThatThrownBy(() -> regla.validarTransicion(actual, destino))
-                .isInstanceOf(EstadoOperacionInvalidoException.class);
-    }
-
-    @Test
-    void debeRechazarTransicionNoDefinida() {
-        EstadoOrden actual = estado("PENDIENTE");
-        EstadoOrden destino = estado("COMPLETADA");
-        assertThatThrownBy(() -> regla.validarTransicion(actual, destino))
-                .isInstanceOf(EstadoOperacionInvalidoException.class);
+    private static Stream<Arguments> transiciones() {
+        return Stream.of(
+                Arguments.of("permite pendiente a confirmada", "PENDIENTE", "CONFIRMADA", true),
+                Arguments.of("permite cancelar pedido pendiente", "PENDIENTE", "CANCELADA", true),
+                Arguments.of("permite preparación a completada", "EN_PREPARACION", "COMPLETADA", true),
+                Arguments.of("rechaza transición desde completado", "COMPLETADA", "CANCELADA", false),
+                Arguments.of("rechaza transición no definida", "PENDIENTE", "COMPLETADA", false)
+        );
     }
 }

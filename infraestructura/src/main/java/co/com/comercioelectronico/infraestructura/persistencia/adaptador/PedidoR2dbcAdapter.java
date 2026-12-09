@@ -43,6 +43,25 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
     private static final String CAMPO_CANTIDAD = "cantidad";
     private static final String PARAMETRO_ORDEN = "orden";
     private static final String PARAMETRO_PRODUCTO = "producto";
+    private static final String SQL_INSERTAR_ORDEN = """
+            INSERT INTO ordenes(numero_orden,id_usuario,id_estado_orden,
+              destinatario_entrega,telefono_entrega,direccion_entrega,complemento_entrega,
+              ciudad_entrega,departamento_entrega,codigo_postal_entrega,pais_entrega,
+              subtotal,total_descuentos,total,moneda)
+            SELECT :numero,:cliente,e.id_estado_orden,:destinatario,:telefono,:direccion,
+              :complemento,:ciudad,:departamento,:postal,:pais,:subtotal,:descuento,:total,'COP'
+            FROM estados_ordenes e WHERE e.codigo='PENDIENTE'
+            """;
+    private static final String SQL_REINGRESAR_STOCK = """
+            UPDATE inventarios SET stock_actual=stock_actual+:cantidad
+            WHERE id_producto=:producto
+            """;
+    private static final String SQL_CONSUMIR_RESERVA = """
+            UPDATE inventarios
+            SET stock_actual=stock_actual-:cantidad,
+                stock_reservado=stock_reservado-:cantidad
+            WHERE id_producto=:producto
+            """;
 
 
     private final DatabaseClient db;
@@ -128,15 +147,7 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
 
                     BigDecimal total = subtotal.subtract(descuento).max(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
                     String numero = "PED-" + LocalDateTime.now(ZONA_HORARIA).format(DateTimeFormatter.ofPattern("yyyyMMddHHmmss")) + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-                    return db.sql("""
-                                    INSERT INTO ordenes(numero_orden,id_usuario,id_estado_orden,
-                                      destinatario_entrega,telefono_entrega,direccion_entrega,complemento_entrega,
-                                      ciudad_entrega,departamento_entrega,codigo_postal_entrega,pais_entrega,
-                                      subtotal,total_descuentos,total,moneda)
-                                    SELECT :numero,:cliente,e.id_estado_orden,:destinatario,:telefono,:direccion,
-                                      :complemento,:ciudad,:departamento,:postal,:pais,:subtotal,:descuento,:total,'COP'
-                                    FROM estados_ordenes e WHERE e.codigo='PENDIENTE'
-                                    """)
+                    return db.sql(SQL_INSERTAR_ORDEN)
                             .bind(CAMPO_NUMERO, numero).bind("cliente", clienteId).bind("destinatario", s.destinatario())
                             .bind("direccion", s.direccion()).bind("ciudad", s.ciudad()).bind("departamento", s.departamento())
                             .bind("pais", s.pais() == null || s.pais().isBlank() ? "Colombia" : s.pais())
@@ -441,7 +452,7 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
         if (!admin) q = q.bind("solicitante", solicitante);
         return q.map((r, m) -> mapOrden(r)).one()
                 .switchIfEmpty(Mono.error(new RecursoNoEncontradoException("Pedido no encontrado")))
-                .flatMap(o -> cargarDetalles(o));
+                .flatMap(this::cargarDetalles);
     }
 
     @Override
@@ -563,10 +574,7 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                         r.get("sku", String.class), r.get(CAMPO_NOMBRE, String.class), r.get(COLUMNA_PRECIO_VENTA, BigDecimal.class),
                         r.get(COLUMNA_ID_DETALLE_ORDEN, Long.class), r.get(COLUMNA_STOCK_ACTUAL, Integer.class),
                         r.get(COLUMNA_STOCK_RESERVADO, Integer.class))).all()
-                .concatMap(l -> db.sql("""
-                                UPDATE inventarios SET stock_actual=stock_actual+:cantidad
-                                WHERE id_producto=:producto
-                                """).bind(CAMPO_CANTIDAD, l.cantidad()).bind(PARAMETRO_PRODUCTO, l.productoId()).fetch().rowsUpdated()
+                .concatMap(l -> db.sql(SQL_REINGRESAR_STOCK).bind(CAMPO_CANTIDAD, l.cantidad()).bind(PARAMETRO_PRODUCTO, l.productoId()).fetch().rowsUpdated()
                         .then(insertarMovimiento(l, new DatosMovimiento(actor, order, l.detalleId(), "ENTRADA",
                                 l.stockAntes(), l.stockAntes() + l.cantidad(), l.stockReservado(),
                                 l.stockReservado(), "Reingreso por cancelación de pedido confirmado " + order))))
@@ -590,12 +598,7 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                 .concatMap(l -> {
                     if (l.stockReservado() < l.cantidad() || l.stockAntes() < l.cantidad())
                         return Mono.error(new IllegalStateException("La reserva del pedido no es consistente"));
-                    return db.sql("""
-                                    UPDATE inventarios
-                                    SET stock_actual=stock_actual-:cantidad,
-                                        stock_reservado=stock_reservado-:cantidad
-                                    WHERE id_producto=:producto
-                                    """).bind(CAMPO_CANTIDAD, l.cantidad()).bind(PARAMETRO_PRODUCTO, l.productoId()).fetch().rowsUpdated()
+                    return db.sql(SQL_CONSUMIR_RESERVA).bind(CAMPO_CANTIDAD, l.cantidad()).bind(PARAMETRO_PRODUCTO, l.productoId()).fetch().rowsUpdated()
                             .then(insertarMovimiento(l, new DatosMovimiento(actor, order, l.detalleId(), "SALIDA",
                                     l.stockAntes(), l.stockAntes() - l.cantidad(),
                                     l.stockReservado(), l.stockReservado() - l.cantidad(),
@@ -612,8 +615,11 @@ public class PedidoR2dbcAdapter implements PedidoRepositorioPort {
                         r.get(COLUMNA_ID_DETALLE_ORDEN, Long.class), r.get(CAMPO_CANTIDAD, Integer.class),
                         r.get(COLUMNA_STOCK_ACTUAL, Integer.class), r.get(COLUMNA_STOCK_RESERVADO, Integer.class)}).all()
                 .concatMap(v -> {
-                    Long p = (Long) v[0], d = (Long) v[1];
-                    int c = (Integer) v[2], fis = (Integer) v[3], res = (Integer) v[4];
+                    Long p = (Long) v[0];
+                    Long d = (Long) v[1];
+                    int c = (Integer) v[2];
+                    int fis = (Integer) v[3];
+                    int res = (Integer) v[4];
                     if (res < c)
                         return Mono.error(new IllegalStateException("La reserva del pedido no es consistente"));
                     return db.sql("UPDATE inventarios SET stock_reservado=stock_reservado-:c WHERE id_producto=:p")
