@@ -16,6 +16,7 @@ class AutenticarUsuarioTest {
     private TokenFalso tokens;
     private AuditoriaFalsa auditoria;
     private AutenticarUsuario casoUso;
+    private CredencialesAcceso credencialesActuales;
 
     @BeforeEach void preparar() {
         usuarios = new UsuariosMemoria();
@@ -36,31 +37,44 @@ class AutenticarUsuarioTest {
         assertEquals("INICIO_SESION", auditoria.ultimaAccion);
     }
     @Test void rechazaCredencialesNulas() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(null));
+        assertThrows(ReglaNegocioException.class, this::autenticarConCredencialesNulas);
     }
     @Test void rechazaCorreoVacio() {
         CredencialesAcceso credenciales = new CredencialesAcceso(" ", "Clave123");
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
+        credencialesActuales = credenciales;
+        assertThrows(ReglaNegocioException.class, this::autenticarConCredencialesActuales);
     }
     @Test void rechazaUsuarioInexistente() {
         CredencialesAcceso credenciales = new CredencialesAcceso("otro@correo.com", "Clave123");
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
+        credencialesActuales = credenciales;
+        assertThrows(ReglaNegocioException.class, this::autenticarConCredencialesActuales);
     }
     @Test void rechazaContrasenaIncorrecta() {
         CredencialesAcceso credenciales = new CredencialesAcceso("ana@correo.com", "Incorrecta123");
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
+        credencialesActuales = credenciales;
+        assertThrows(ReglaNegocioException.class, this::autenticarConCredencialesActuales);
     }
     @Test void rechazaUsuarioInactivo() {
         Usuario inactivo = SoportePruebas.usuario(11L, "inactivo@correo.com", "INACTIVO",
                 List.of(SoportePruebas.rol("CLIENTE")), "HASH-Clave123");
         usuarios.guardar(inactivo);
         CredencialesAcceso credenciales = new CredencialesAcceso("inactivo@correo.com", "Clave123");
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
+        credencialesActuales = credenciales;
+        assertThrows(ReglaNegocioException.class, this::autenticarConCredencialesActuales);
     }
     @Test void noGeneraTokenCuandoFallaAutenticacion() {
         CredencialesAcceso credenciales = new CredencialesAcceso("ana@correo.com", "incorrecta");
-        assertThrows(ReglaNegocioException.class, () -> casoUso.ejecutar(credenciales));
+        credencialesActuales = credenciales;
+        assertThrows(ReglaNegocioException.class, this::autenticarConCredencialesActuales);
         assertEquals(0, tokens.cantidad);
         assertEquals(0, auditoria.cantidad);
+    }
+
+    private void autenticarConCredencialesNulas() {
+        casoUso.ejecutar(null);
+    }
+
+    private void autenticarConCredencialesActuales() {
+        casoUso.ejecutar(credencialesActuales);
     }
 }

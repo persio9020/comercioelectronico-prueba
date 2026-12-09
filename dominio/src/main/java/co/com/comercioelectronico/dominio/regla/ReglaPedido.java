@@ -9,12 +9,14 @@ import java.util.Set;
 
 public class ReglaPedido {
 
+    private static final String ESTADO_CANCELADA = "CANCELADA";
+
     private static final Map<String, Set<String>> TRANSICIONES_PERMITIDAS = Map.of(
-            "PENDIENTE", Set.of("CONFIRMADA", "CANCELADA"),
-            "CONFIRMADA", Set.of("EN_PREPARACION", "CANCELADA"),
+            "PENDIENTE", Set.of("CONFIRMADA", ESTADO_CANCELADA),
+            "CONFIRMADA", Set.of("EN_PREPARACION", ESTADO_CANCELADA),
             "EN_PREPARACION", Set.of("COMPLETADA"),
             "COMPLETADA", Set.of(),
-            "CANCELADA", Set.of()
+            ESTADO_CANCELADA, Set.of()
     );
 
     public void validarTransicion(EstadoOrden estadoActual, EstadoOrden nuevoEstado) {

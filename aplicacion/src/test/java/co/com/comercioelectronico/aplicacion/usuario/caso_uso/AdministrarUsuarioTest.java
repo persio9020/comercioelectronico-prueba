@@ -42,15 +42,14 @@ class AdministrarUsuarioTest {
         assertEquals(2L, casoUso.consultarPorId(2L, 2L).id());
     }
     @Test void clienteNoConsultaPerfilAjeno() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.consultarPorId(2L, 1L));
+        assertThrows(ReglaNegocioException.class, this::consultarPerfilAjeno);
     }
     @Test void administradorListaUsuarios() {
         Pagina<UsuarioResumen> pagina = casoUso.listar(1L, new FiltroUsuarios(null, null, 0, 10));
         assertEquals(2, pagina.totalElementos());
     }
     @Test void clienteNoPuedeListarUsuarios() {
-        FiltroUsuarios filtro = new FiltroUsuarios(null, null, 0, 10);
-        assertThrows(ReglaNegocioException.class, () -> casoUso.listar(2L, filtro));
+        assertThrows(ReglaNegocioException.class, this::listarComoCliente);
     }
     @Test void clienteActualizaSuPerfil() {
         UsuarioResumen actualizado = casoUso.actualizar(2L, 2L,
@@ -59,12 +58,10 @@ class AdministrarUsuarioTest {
         assertEquals(1, auditoria.cantidad);
     }
     @Test void clienteNoActualizaPerfilAjeno() {
-        ActualizacionUsuario solicitud = new ActualizacionUsuario("Carlos", "Rojas", "carlos@correo.com");
-        assertThrows(ReglaNegocioException.class, () -> casoUso.actualizar(2L, 1L, solicitud));
+        assertThrows(ReglaNegocioException.class, this::actualizarPerfilAjeno);
     }
     @Test void rechazaCorreoDuplicadoEnActualizacion() {
-        ActualizacionUsuario solicitud = new ActualizacionUsuario("Carlos", "Rojas", "admin@correo.com");
-        assertThrows(ReglaNegocioException.class, () -> casoUso.actualizar(1L, 2L, solicitud));
+        assertThrows(ReglaNegocioException.class, this::actualizarConCorreoDuplicado);
     }
     @Test void administradorCambiaEstado() {
         UsuarioResumen resultado = casoUso.cambiarEstado(1L, 2L, "INACTIVO");
@@ -72,7 +69,7 @@ class AdministrarUsuarioTest {
         assertEquals("CAMBIO_ESTADO", auditoria.ultimaAccion);
     }
     @Test void clienteNoPuedeCambiarEstado() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.cambiarEstado(2L, 2L, "INACTIVO"));
+        assertThrows(ReglaNegocioException.class, this::cambiarEstadoComoCliente);
     }
     @Test void administradorAsignaRol() {
         UsuarioResumen resultado = casoUso.asignarRol(1L, 2L, "ADMINISTRADOR");
@@ -80,9 +77,35 @@ class AdministrarUsuarioTest {
         assertEquals("ASIGNACION_ROL", auditoria.ultimaAccion);
     }
     @Test void clienteNoPuedeAsignarRol() {
-        assertThrows(ReglaNegocioException.class, () -> casoUso.asignarRol(2L, 2L, "ADMINISTRADOR"));
+        assertThrows(ReglaNegocioException.class, this::asignarRolComoCliente);
     }
     @Test void usuarioConsultaSusRoles() {
         assertEquals(List.of("CLIENTE"), casoUso.consultarMisRoles(2L));
+    }
+
+    private void consultarPerfilAjeno() {
+        casoUso.consultarPorId(2L, 1L);
+    }
+
+    private void listarComoCliente() {
+        casoUso.listar(2L, new FiltroUsuarios(null, null, 0, 10));
+    }
+
+    private void actualizarPerfilAjeno() {
+        casoUso.actualizar(2L, 1L,
+                new ActualizacionUsuario("Carlos", "Rojas", "carlos@correo.com"));
+    }
+
+    private void actualizarConCorreoDuplicado() {
+        casoUso.actualizar(1L, 2L,
+                new ActualizacionUsuario("Carlos", "Rojas", "admin@correo.com"));
+    }
+
+    private void cambiarEstadoComoCliente() {
+        casoUso.cambiarEstado(2L, 2L, "INACTIVO");
+    }
+
+    private void asignarRolComoCliente() {
+        casoUso.asignarRol(2L, 2L, "ADMINISTRADOR");
     }
 }

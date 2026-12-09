@@ -17,19 +17,25 @@ class ReglaPedidoTest {
 
     @Test
     void debePermitirTransicionDePendienteAConfirmada() {
-        assertThatCode(() -> regla.validarTransicion(estado("PENDIENTE"), estado("CONFIRMADA")))
+        EstadoOrden actual = estado("PENDIENTE");
+        EstadoOrden destino = estado("CONFIRMADA");
+        assertThatCode(() -> regla.validarTransicion(actual, destino))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void debePermitirCancelarPedidoPendiente() {
-        assertThatCode(() -> regla.validarTransicion(estado("PENDIENTE"), estado("CANCELADA")))
+        EstadoOrden actual = estado("PENDIENTE");
+        EstadoOrden destino = estado("CANCELADA");
+        assertThatCode(() -> regla.validarTransicion(actual, destino))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void debePermitirTransicionDePreparacionACompletada() {
-        assertThatCode(() -> regla.validarTransicion(estado("EN_PREPARACION"), estado("COMPLETADA")))
+        EstadoOrden actual = estado("EN_PREPARACION");
+        EstadoOrden destino = estado("COMPLETADA");
+        assertThatCode(() -> regla.validarTransicion(actual, destino))
                 .doesNotThrowAnyException();
     }
 

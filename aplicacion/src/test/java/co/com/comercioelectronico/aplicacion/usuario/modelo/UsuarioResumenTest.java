@@ -16,6 +16,7 @@ class UsuarioResumenTest {
                 "ACTIVO", roles, null);
         roles.add("ADMINISTRADOR");
         assertEquals(List.of("CLIENTE"), resumen.roles());
-        assertThrows(UnsupportedOperationException.class, () -> resumen.roles().add("OTRO"));
+        List<String> rolesInmutables = resumen.roles();
+        assertThrows(UnsupportedOperationException.class, () -> rolesInmutables.add("OTRO"));
     }
 }

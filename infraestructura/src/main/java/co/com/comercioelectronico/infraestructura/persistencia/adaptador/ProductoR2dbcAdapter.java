@@ -14,6 +14,13 @@ import java.math.BigDecimal;
 
 @Repository
 public class ProductoR2dbcAdapter implements ProductoRepositorioPort {
+    private static final String CAMPO_DESCRIPCION = "descripcion";
+    private static final String CAMPO_ESTADO = "estado";
+    private static final String CAMPO_NOMBRE = "nombre";
+    private static final String CAMPO_MARCA = "marca";
+    private static final String CAMPO_PRECIO = "precio";
+    private static final String CAMPO_CATEGORIA = "categoria";
+
     private static final String SELECT = "SELECT p.id_producto,p.sku,p.nombre,p.descripcion,p.precio_venta,p.fecha_creacion,p.fecha_actualizacion,c.id_categoria categoria_id,c.nombre categoria_nombre,c.descripcion categoria_descripcion,c.fecha_creacion categoria_fecha_creacion,c.fecha_actualizacion categoria_fecha_actualizacion,ec.id_estado_categoria estado_categoria_id,ec.codigo estado_categoria_codigo,ec.nombre estado_categoria_nombre,ec.descripcion estado_categoria_descripcion,m.id_marca marca_id,m.nombre marca_nombre,m.descripcion marca_descripcion,m.activa marca_activa,m.fecha_creacion marca_fecha_creacion,ep.id_estado_producto estado_producto_id,ep.codigo estado_producto_codigo,ep.nombre estado_producto_nombre,ep.descripcion estado_producto_descripcion FROM productos p JOIN categorias c ON c.id_categoria=p.id_categoria JOIN estados_categorias ec ON ec.id_estado_categoria=c.id_estado_categoria JOIN marcas m ON m.id_marca=p.id_marca JOIN estados_productos ep ON ep.id_estado_producto=p.id_estado_producto";
     private final DatabaseClient db;
 
@@ -24,9 +31,9 @@ public class ProductoR2dbcAdapter implements ProductoRepositorioPort {
     @Override
     public Mono<Producto> guardar(Producto p) {
         if (p.getId() == null) {
-            return db.sql("INSERT INTO productos(sku,nombre,descripcion,precio_venta,id_categoria,id_marca,id_estado_producto) VALUES(:sku,:nombre,:descripcion,:precio,:categoria,:marca,:estado)").bind("sku", p.getSku()).bind("nombre", p.getNombre()).bind("descripcion", p.getDescripcion() == null ? "" : p.getDescripcion()).bind("precio", p.getPrecioVenta()).bind("categoria", p.getCategoria().getId()).bind("marca", p.getMarca().getId()).bind("estado", p.getEstado().getId()).fetch().rowsUpdated().then(buscarPorSku(p.getSku()));
+            return db.sql("INSERT INTO productos(sku,nombre,descripcion,precio_venta,id_categoria,id_marca,id_estado_producto) VALUES(:sku,:nombre,:descripcion,:precio,:categoria,:marca,:estado)").bind("sku", p.getSku()).bind(CAMPO_NOMBRE, p.getNombre()).bind(CAMPO_DESCRIPCION, p.getDescripcion() == null ? "" : p.getDescripcion()).bind(CAMPO_PRECIO, p.getPrecioVenta()).bind(CAMPO_CATEGORIA, p.getCategoria().getId()).bind(CAMPO_MARCA, p.getMarca().getId()).bind(CAMPO_ESTADO, p.getEstado().getId()).fetch().rowsUpdated().then(buscarPorSku(p.getSku()));
         }
-        return db.sql("UPDATE productos SET sku=:sku,nombre=:nombre,descripcion=:descripcion,precio_venta=:precio,id_categoria=:categoria,id_marca=:marca,id_estado_producto=:estado,fecha_actualizacion=CURRENT_TIMESTAMP(6) WHERE id_producto=:id AND fecha_eliminacion_logica IS NULL").bind("sku", p.getSku()).bind("nombre", p.getNombre()).bind("descripcion", p.getDescripcion() == null ? "" : p.getDescripcion()).bind("precio", p.getPrecioVenta()).bind("categoria", p.getCategoria().getId()).bind("marca", p.getMarca().getId()).bind("estado", p.getEstado().getId()).bind("id", p.getId()).fetch().rowsUpdated().flatMap(n -> n == 0 ? Mono.empty() : buscarPorId(p.getId()));
+        return db.sql("UPDATE productos SET sku=:sku,nombre=:nombre,descripcion=:descripcion,precio_venta=:precio,id_categoria=:categoria,id_marca=:marca,id_estado_producto=:estado,fecha_actualizacion=CURRENT_TIMESTAMP(6) WHERE id_producto=:id AND fecha_eliminacion_logica IS NULL").bind("sku", p.getSku()).bind(CAMPO_NOMBRE, p.getNombre()).bind(CAMPO_DESCRIPCION, p.getDescripcion() == null ? "" : p.getDescripcion()).bind(CAMPO_PRECIO, p.getPrecioVenta()).bind(CAMPO_CATEGORIA, p.getCategoria().getId()).bind(CAMPO_MARCA, p.getMarca().getId()).bind(CAMPO_ESTADO, p.getEstado().getId()).bind("id", p.getId()).fetch().rowsUpdated().flatMap(n -> n == 0 ? Mono.empty() : buscarPorId(p.getId()));
     }
 
     @Override
@@ -62,15 +69,15 @@ public class ProductoR2dbcAdapter implements ProductoRepositorioPort {
         }
         if (f.categoriaId() != null) {
             w.append(" AND p.id_categoria=:categoria ");
-            ps.put("categoria", f.categoriaId());
+            ps.put(CAMPO_CATEGORIA, f.categoriaId());
         }
         if (f.marcaId() != null) {
             w.append(" AND p.id_marca=:marca ");
-            ps.put("marca", f.marcaId());
+            ps.put(CAMPO_MARCA, f.marcaId());
         }
         if (f.estadoId() != null) {
             w.append(" AND p.id_estado_producto=:estado ");
-            ps.put("estado", f.estadoId());
+            ps.put(CAMPO_ESTADO, f.estadoId());
         }
         if (f.precioMinimo() != null) {
             w.append(" AND p.precio_venta>=:minimo ");
@@ -80,8 +87,8 @@ public class ProductoR2dbcAdapter implements ProductoRepositorioPort {
             w.append(" AND p.precio_venta<=:maximo ");
             ps.put("maximo", f.precioMaximo());
         }
-        String order = switch (Objects.toString(f.orden(), "nombre").toLowerCase()) {
-            case "precio", "precio_venta" -> "p.precio_venta";
+        String order = switch (Objects.toString(f.orden(), CAMPO_NOMBRE).toLowerCase()) {
+            case CAMPO_PRECIO, "precio_venta" -> "p.precio_venta";
             case "fecha", "fecha_creacion" -> "p.fecha_creacion";
             case "sku" -> "p.sku";
             default -> "p.nombre";
@@ -100,6 +107,6 @@ public class ProductoR2dbcAdapter implements ProductoRepositorioPort {
     }
 
     private Producto map(io.r2dbc.spi.Row r) {
-        return Producto.builder().id(r.get("id_producto", Long.class)).sku(r.get("sku", String.class)).nombre(r.get("nombre", String.class)).descripcion(r.get("descripcion", String.class)).precioVenta(r.get("precio_venta", BigDecimal.class)).fechaCreacion(r.get("fecha_creacion", LocalDateTime.class)).fechaActualizacion(r.get("fecha_actualizacion", LocalDateTime.class)).categoria(MapeadorCatalogos.categoria(r)).marca(MapeadorCatalogos.marca(r)).estado(MapeadorCatalogos.estadoProducto(r)).build();
+        return Producto.builder().id(r.get("id_producto", Long.class)).sku(r.get("sku", String.class)).nombre(r.get(CAMPO_NOMBRE, String.class)).descripcion(r.get(CAMPO_DESCRIPCION, String.class)).precioVenta(r.get("precio_venta", BigDecimal.class)).fechaCreacion(r.get("fecha_creacion", LocalDateTime.class)).fechaActualizacion(r.get("fecha_actualizacion", LocalDateTime.class)).categoria(MapeadorCatalogos.categoria(r)).marca(MapeadorCatalogos.marca(r)).estado(MapeadorCatalogos.estadoProducto(r)).build();
     }
 }

@@ -18,7 +18,7 @@ public class AdministrarUsuario implements AdministrarUsuarioUseCase {
     private static final String ENTIDAD_USUARIO = "USUARIO";
     private static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
     private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
-    private static final Pattern PATRON_CORREO = Pattern.compile("^[^\\s@]++@[^\\s@.]++(?:\\.[^\\s@.]++)+$");
+    private static final Pattern PATRON_CORREO = Pattern.compile("^[^\\s@]++@[^\\s@.]++(?:\\.[^\\s@.]++)++$");
     private final UsuarioRepositorioPort usuarios;
     private final RolRepositorioPort roles;
     private final EstadoUsuarioRepositorioPort estados;

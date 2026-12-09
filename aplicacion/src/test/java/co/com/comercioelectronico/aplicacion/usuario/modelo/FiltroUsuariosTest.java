@@ -12,9 +12,17 @@ class FiltroUsuariosTest {
         assertEquals(20, filtro.tamano());
     }
     @Test void rechazaPaginaNegativa() {
-        assertThrows(IllegalArgumentException.class, () -> new FiltroUsuarios(null, null, -1, 10));
+        assertThrows(IllegalArgumentException.class, this::crearPaginaNegativa);
     }
+    private FiltroUsuarios crearPaginaNegativa() {
+        return new FiltroUsuarios(null, null, -1, 10);
+    }
+
+    private FiltroUsuarios crearTamanoCero() {
+        return new FiltroUsuarios(null, null, 0, 0);
+    }
+
     @Test void rechazaTamanoCero() {
-        assertThrows(IllegalArgumentException.class, () -> new FiltroUsuarios(null, null, 0, 0));
+        assertThrows(IllegalArgumentException.class, this::crearTamanoCero);
     }
 }

@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 
 public class RegistrarUsuario implements RegistrarUsuarioUseCase {
     private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
-    private static final Pattern CORREO = Pattern.compile("^[^\\s@]++@[^\\s@.]++(?:\\.[^\\s@.]++)+$");
+    private static final Pattern CORREO = Pattern.compile("^[^\\s@]++@[^\\s@.]++(?:\\.[^\\s@.]++)++$");
     private static final Pattern CONTRASENA = Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d).{8,}$");
 
     private final UsuarioRepositorioPort usuarios;
