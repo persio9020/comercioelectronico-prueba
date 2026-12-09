@@ -32,14 +32,9 @@ export const routes: Routes = [
   },
   {
     path: 'usuarios',
-    canActivate: [adminGuard],
+    canActivate: [authGuard],
     loadComponent: () =>
-      import('./features/placeholder/placeholder.component').then((m) => m.PlaceholderComponent),
-    data: {
-      title: 'Usuarios',
-      description: 'Administración de usuarios y asignación de roles.',
-      icon: '♙',
-    },
+      import('./features/usuarios/usuarios.component').then((m) => m.UsuariosComponent),
   },
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
   { path: '**', redirectTo: 'dashboard' },
