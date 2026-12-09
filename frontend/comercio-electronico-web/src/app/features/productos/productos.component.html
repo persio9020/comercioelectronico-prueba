@@ -44,7 +44,7 @@
       </div>
 
       @if (mensajeExito) {
-        <div class="crud-success" role="status"><span>{{ mensajeExito }}</span><button type="button" (click)="descartarMensaje()" aria-label="Cerrar mensaje">×</button></div>
+        <output class="crud-success"><span>{{ mensajeExito }}</span><button type="button" (click)="descartarMensaje()" aria-label="Cerrar mensaje">×</button></output>
       }
       @if (catalogosError) {
         <div class="catalog-warning">{{ catalogosError }}</div>
@@ -167,8 +167,8 @@
                         <button class="row-action" type="button" (click)="verDetalle(producto)"
                                 [attr.aria-label]="'Ver producto ' + producto.nombre" title="Ver detalle">Ver</button>
                         @if (auth.isAdministrator() && producto.estado === 'ACTIVO') {
-                          <button class="row-action" type="button" (click)="abrirEdicion(producto)" title="Editar producto">Editar</button>
-                          <button class="row-action row-action-danger" type="button" (click)="desactivarProducto(producto)" title="Desactivar producto">Desactivar</button>
+                          <button class="row-action" type="button" (click)="abrirEdicion(producto)" title="Editar producto" aria-label="Editar producto {{ producto.nombre }}">Editar</button>
+                          <button class="row-action row-action-danger" type="button" (click)="desactivarProducto(producto)" title="Desactivar producto" aria-label="Desactivar producto {{ producto.nombre }}">Desactivar</button>
                         }
                       </div>
                     </td>
@@ -191,8 +191,8 @@
       </section>
 
       @if (modalFormularioAbierto) {
-        <div class="product-detail-backdrop" (click)="cerrarFormulario()">
-          <section class="product-detail-panel product-form-panel" role="dialog" aria-modal="true" aria-labelledby="productFormTitle" (click)="$event.stopPropagation()">
+        <div class="product-detail-backdrop">
+          <dialog open class="product-detail-panel product-form-panel" aria-modal="true" aria-labelledby="productFormTitle">
             <div class="detail-header">
               <div><span class="eyebrow">GESTIÓN DEL CATÁLOGO</span><h2 id="productFormTitle">{{ modoEdicion ? 'Editar producto' : 'Nuevo producto' }}</h2></div>
               <button type="button" class="detail-close" (click)="cerrarFormulario()" [disabled]="guardando" aria-label="Cerrar">×</button>
@@ -209,14 +209,13 @@
               </div>
               <div class="product-form-actions"><button class="text-button" type="button" (click)="cerrarFormulario()" [disabled]="guardando">Cancelar</button><button class="filter-submit" type="submit" [disabled]="guardando || productoForm.invalid">{{ guardando ? 'Guardando...' : (modoEdicion ? 'Guardar cambios' : 'Crear producto') }}</button></div>
             </form>
-          </section>
+          </dialog>
         </div>
       }
 
       @if (productoSeleccionado) {
-        <div class="product-detail-backdrop" (click)="cerrarDetalle()">
-          <section class="product-detail-panel" role="dialog" aria-modal="true" aria-labelledby="detailTitle"
-                   (click)="$event.stopPropagation()">
+        <div class="product-detail-backdrop">
+          <dialog open class="product-detail-panel" aria-modal="true" aria-labelledby="detailTitle">
             <div class="detail-header">
               <div><span class="eyebrow">DETALLE DEL CATÁLOGO</span>
                 <h2 id="detailTitle">{{ productoSeleccionado.nombre }}</h2></div>
@@ -237,7 +236,7 @@
             <div class="detail-description"><small>DESCRIPCIÓN</small>
               <p>{{ productoSeleccionado.descripcion || 'Este producto no tiene descripción registrada.' }}</p></div>
             <button class="filter-submit detail-done" type="button" (click)="cerrarDetalle()">Cerrar</button>
-          </section>
+          </dialog>
         </div>
       }
     </section>

@@ -57,9 +57,22 @@ describe('ProductoService', () => {
   });
 
   it('consulta categorías y marcas', () => {
-    service.listarCategorias().subscribe();
-    http.expectOne('/api/v1/categorias').flush([]);
-    service.listarMarcas().subscribe();
-    http.expectOne('/api/v1/marcas').flush([]);
+    let categoriasRecibidas: unknown;
+    service.listarCategorias().subscribe((categorias) => {
+      categoriasRecibidas = categorias;
+    });
+    const categorias = http.expectOne('/api/v1/categorias');
+    expect(categorias.request.method).toBe('GET');
+    categorias.flush([]);
+    expect(categoriasRecibidas).toEqual([]);
+
+    let marcasRecibidas: unknown;
+    service.listarMarcas().subscribe((marcas) => {
+      marcasRecibidas = marcas;
+    });
+    const marcas = http.expectOne('/api/v1/marcas');
+    expect(marcas.request.method).toBe('GET');
+    marcas.flush([]);
+    expect(marcasRecibidas).toEqual([]);
   });
 });

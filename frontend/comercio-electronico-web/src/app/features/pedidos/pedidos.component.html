@@ -58,9 +58,9 @@
 </div>
 
 @if (mostrarFormulario) {
-  <div class="modal-backdrop" (click)="cerrarFormulario()">
-    <section class="modal-panel order-form-modal" role="dialog" aria-modal="true" aria-labelledby="createOrderTitle" (click)="$event.stopPropagation()">
-      <header class="modal-header"><div><span class="eyebrow">NUEVO REGISTRO</span><h2 id="createOrderTitle">Crear pedido</h2></div><button class="close-button" type="button" (click)="cerrarFormulario()">×</button></header>
+  <div class="modal-backdrop">
+    <dialog open class="modal-panel order-form-modal" aria-modal="true" aria-labelledby="createOrderTitle">
+      <header class="modal-header"><div><span class="eyebrow">NUEVO REGISTRO</span><h2 id="createOrderTitle">Crear pedido</h2></div><button class="close-button" type="button" aria-label="Cerrar formulario de pedido" (click)="cerrarFormulario()">×</button></header>
       <form (ngSubmit)="crearPedido()">
         <h3>Datos de entrega</h3>
         <div class="form-grid">
@@ -129,14 +129,14 @@
         @if (error) { <div class="error-message">{{ error }}</div> }
         <footer class="modal-actions"><button type="button" class="secondary-button" (click)="cerrarFormulario()">Cancelar</button><button type="submit" class="primary-button" [disabled]="guardando || !lineas.length">{{ guardando ? 'Creando...' : 'Crear pedido' }}</button></footer>
       </form>
-    </section>
+    </dialog>
   </div>
 }
 
 @if (seleccionado) {
-  <div class="modal-backdrop" (click)="cerrarDetalle()">
-    <section class="modal-panel detail-modal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle" (click)="$event.stopPropagation()">
-      <header class="modal-header"><div><span class="eyebrow">DETALLE DEL PEDIDO</span><h2 id="orderDetailTitle">{{ seleccionado.numero }}</h2></div><button class="close-button" type="button" (click)="cerrarDetalle()">×</button></header>
+  <div class="modal-backdrop">
+    <dialog open class="modal-panel detail-modal" aria-modal="true" aria-labelledby="orderDetailTitle">
+      <header class="modal-header"><div><span class="eyebrow">DETALLE DEL PEDIDO</span><h2 id="orderDetailTitle">{{ seleccionado.numero }}</h2></div><button class="close-button" type="button" aria-label="Cerrar detalle del pedido" (click)="cerrarDetalle()">×</button></header>
       <div class="detail-summary"><span class="state-pill" [attr.data-state]="seleccionado.estado">{{ etiquetaEstado(seleccionado.estado) }}</span><strong>{{ seleccionado.total | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div>
       <div class="delivery-info"><div><small>DESTINATARIO</small><strong>{{ seleccionado.destinatario }}</strong></div><div><small>DIRECCIÓN</small><strong>{{ seleccionado.direccion }}, {{ seleccionado.ciudad }}, {{ seleccionado.departamento }}</strong></div><div><small>FECHA</small><strong>{{ seleccionado.fechaCreacion | date:'dd/MM/yyyy HH:mm':'':'es-CO' }}</strong></div></div>
       <h3>Productos</h3>
@@ -151,6 +151,6 @@
         @if (puedeCancelar(seleccionado)) { <button class="danger-button" type="button" [disabled]="guardando" (click)="ejecutarAccion(seleccionado, 'cancelar')">Cancelar pedido</button> }
         <button class="secondary-button" type="button" (click)="cerrarDetalle()">Cerrar</button>
       </footer>
-    </section>
+    </dialog>
   </div>
 }

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 class ReglaInventarioTest {
 
@@ -28,7 +29,8 @@ class ReglaInventarioTest {
                 .stockReservado(5)
                 .build();
 
-        regla.validarDisponibilidad(inventario, 15);
+        assertThatCode(() -> regla.validarDisponibilidad(inventario, 15))
+                .doesNotThrowAnyException();
     }
 
     @Test

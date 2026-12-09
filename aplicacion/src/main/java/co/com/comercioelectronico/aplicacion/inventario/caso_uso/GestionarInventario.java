@@ -17,11 +17,13 @@ import co.com.comercioelectronico.dominio.modelo.Usuario;
 import reactor.core.publisher.Mono;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
 public class GestionarInventario implements GestionarInventarioUseCase {
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
     private final InventarioRepositorioPort inventarios;
     private final MovimientoInventarioRepositorioPort movimientos;
     private final ProductoRepositorioPort productos;
@@ -166,7 +168,7 @@ public class GestionarInventario implements GestionarInventarioUseCase {
         }
 
         inventario.setStockActual(fisicoDespues);
-        inventario.setFechaActualizacion(LocalDateTime.now());
+        inventario.setFechaActualizacion(LocalDateTime.now(ZONA_HORARIA));
 
         MovimientoInventario movimiento = MovimientoInventario.builder()
                 .producto(producto)
@@ -178,7 +180,7 @@ public class GestionarInventario implements GestionarInventarioUseCase {
                 .stockReservadoAnterior(reservadoAntes)
                 .stockReservadoPosterior(reservadoAntes)
                 .motivo(solicitud.motivo())
-                .fechaMovimiento(LocalDateTime.now())
+                .fechaMovimiento(LocalDateTime.now(ZONA_HORARIA))
                 .build();
 
         Map<String, Object> anteriores = new LinkedHashMap<>();

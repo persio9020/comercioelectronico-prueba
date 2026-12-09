@@ -93,7 +93,7 @@
   padding: 14px 18px;
   font-size: 10px;
   letter-spacing: .7px;
-  color: #8290a5;
+  color: #52627a;
   background: #fafbfd;
 }
 
@@ -110,7 +110,7 @@
 
 .orders-table td small {
   margin-top: 4px;
-  color: #8b98aa;
+  color: #52627a;
   font-size: 11px;
 }
 
@@ -172,7 +172,7 @@
 }
 
 .orders-state p, .hint {
-  color: #8793a5;
+  color: #52627a;
   font-size: 13px;
 }
 
@@ -308,7 +308,7 @@
 }
 
 .line-item small {
-  color: #8793a5;
+  color: #52627a;
   font-size: 11px;
 }
 
@@ -346,7 +346,7 @@
 }
 
 .delivery-info small {
-  color: #8793a5;
+  color: #52627a;
   font-size: 10px;
   font-weight: 800;
 }
@@ -521,4 +521,17 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* Accesibilidad: diálogo nativo y contraste de textos secundarios */
+.modal-panel {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  border: 0;
+  color: #24334c;
+}
+.modal-backdrop {
+  overflow-y: auto;
 }

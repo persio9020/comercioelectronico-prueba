@@ -8,10 +8,15 @@ import co.com.comercioelectronico.aplicacion.usuario.puerto.entrada.AdministrarU
 import co.com.comercioelectronico.aplicacion.usuario.puerto.salida.*;
 import co.com.comercioelectronico.dominio.excepcion.ReglaNegocioException;
 import co.com.comercioelectronico.dominio.modelo.*;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 
 public class AdministrarUsuario implements AdministrarUsuarioUseCase {
+    private static final String ENTIDAD_USUARIO = "USUARIO";
+    private static final String ROL_ADMINISTRADOR = "ADMINISTRADOR";
+    private static final ZoneId ZONA_HORARIA = ZoneId.of("America/Bogota");
     private final UsuarioRepositorioPort usuarios;
     private final RolRepositorioPort roles;
     private final EstadoUsuarioRepositorioPort estados;
@@ -62,9 +67,9 @@ public class AdministrarUsuario implements AdministrarUsuarioUseCase {
         usuario.setNombre(solicitud.nombre().trim());
         usuario.setApellido(solicitud.apellido().trim());
         usuario.setCorreoElectronico(nuevoCorreo);
-        usuario.setFechaActualizacion(java.time.LocalDateTime.now());
+        usuario.setFechaActualizacion(LocalDateTime.now(ZONA_HORARIA));
         Usuario guardado = usuarios.guardar(usuario);
-        auditoria.registrar(actorId, "ACTUALIZACION", "USUARIO", usuarioId,
+        auditoria.registrar(actorId, "ACTUALIZACION", ENTIDAD_USUARIO, usuarioId,
                 "Actualización de datos del usuario.");
         return MapeadorUsuario.aResumen(guardado);
     }
@@ -79,9 +84,9 @@ public class AdministrarUsuario implements AdministrarUsuarioUseCase {
                 .orElseThrow(() -> new ReglaNegocioException("El estado solicitado no existe."));
         Usuario usuario = obtenerUsuario(usuarioId);
         usuario.setEstado(estado);
-        usuario.setFechaActualizacion(java.time.LocalDateTime.now());
+        usuario.setFechaActualizacion(LocalDateTime.now(ZONA_HORARIA));
         Usuario guardado = usuarios.guardar(usuario);
-        auditoria.registrar(actorId, "CAMBIO_ESTADO", "USUARIO", usuarioId,
+        auditoria.registrar(actorId, "CAMBIO_ESTADO", ENTIDAD_USUARIO, usuarioId,
                 "Nuevo estado: " + estado.getCodigo());
         return MapeadorUsuario.aResumen(guardado);
     }
@@ -100,9 +105,9 @@ public class AdministrarUsuario implements AdministrarUsuarioUseCase {
         boolean existe = rolesActuales.stream().anyMatch(r -> r.getId().equals(rol.getId()));
         if (!existe) rolesActuales.add(rol);
         usuario.setRoles(rolesActuales);
-        usuario.setFechaActualizacion(java.time.LocalDateTime.now());
+        usuario.setFechaActualizacion(LocalDateTime.now(ZONA_HORARIA));
         Usuario guardado = usuarios.guardar(usuario);
-        auditoria.registrar(actorId, "ASIGNACION_ROL", "USUARIO", usuarioId,
+        auditoria.registrar(actorId, "ASIGNACION_ROL", ENTIDAD_USUARIO, usuarioId,
                 "Rol asignado: " + rol.getNombre());
         return MapeadorUsuario.aResumen(guardado);
     }
@@ -122,7 +127,7 @@ public class AdministrarUsuario implements AdministrarUsuarioUseCase {
 
     private void validarAdministrador(Usuario actor) {
         if (actor.getRoles() == null || actor.getRoles().stream()
-                .noneMatch(r -> "ADMINISTRADOR".equalsIgnoreCase(r.getNombre()))) {
+                .noneMatch(r -> ROL_ADMINISTRADOR.equalsIgnoreCase(r.getNombre()))) {
             throw new ReglaNegocioException("No tiene permisos para realizar esta operación.");
         }
     }
@@ -141,7 +146,7 @@ public class AdministrarUsuario implements AdministrarUsuarioUseCase {
 
     private boolean esAdministrador(Usuario usuario) {
         return usuario.getRoles() != null && usuario.getRoles().stream()
-                .anyMatch(r -> "ADMINISTRADOR".equalsIgnoreCase(r.getNombre()));
+                .anyMatch(r -> ROL_ADMINISTRADOR.equalsIgnoreCase(r.getNombre()));
     }
 
     private boolean vacio(String valor) { return valor == null || valor.isBlank(); }

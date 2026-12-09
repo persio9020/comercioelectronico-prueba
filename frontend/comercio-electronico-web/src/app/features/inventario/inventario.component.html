@@ -28,7 +28,7 @@
       </div>
 
       @if (error) { <div class="alert alert-error" role="alert">{{ error }}</div> }
-      @if (mensaje) { <div class="alert alert-success" role="status">{{ mensaje }}</div> }
+      @if (mensaje) { <output class="alert alert-success">{{ mensaje }}</output> }
 
       <section class="inventory-filter card-surface">
         <div class="filter-field"><label for="productoInventario">Producto</label>
@@ -67,8 +67,8 @@
 </div>
 
 @if (mostrarFormulario) {
-  <div class="modal-backdrop" (click)="cerrarAjuste()">
-    <section class="adjustment-modal" role="dialog" aria-modal="true" aria-labelledby="adjustmentTitle" (click)="$event.stopPropagation()">
+  <div class="modal-backdrop">
+    <dialog open class="adjustment-modal" aria-modal="true" aria-labelledby="adjustmentTitle">
       <header class="modal-header"><div><span class="eyebrow">GESTIÓN DE EXISTENCIAS</span><h2 id="adjustmentTitle">Registrar movimiento</h2><p>{{ productoSeleccionado?.nombre }}</p></div><button type="button" class="modal-close" aria-label="Cerrar" (click)="cerrarAjuste()">×</button></header>
       <form (ngSubmit)="registrarAjuste()">
         <div class="form-field"><label for="tipoMovimiento">Tipo de movimiento</label><select id="tipoMovimiento" name="tipoMovimiento" [(ngModel)]="ajuste.tipoMovimiento" required>@for (tipo of tiposMovimiento; track tipo.valor) { <option [value]="tipo.valor">{{ tipo.etiqueta }}</option> }</select><small>{{ tiposMovimiento.find(t => t.valor === ajuste.tipoMovimiento)?.ayuda }}</small></div>
@@ -77,6 +77,6 @@
         @if (error) { <div class="alert alert-error">{{ error }}</div> }
         <div class="modal-actions"><button class="secondary-button" type="button" [disabled]="guardandoAjuste" (click)="cerrarAjuste()">Cancelar</button><button class="primary-button" type="submit" [disabled]="guardandoAjuste">{{ guardandoAjuste ? 'Guardando...' : 'Registrar movimiento' }}</button></div>
       </form>
-    </section>
+    </dialog>
   </div>
 }

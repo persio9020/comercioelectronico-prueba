@@ -5,6 +5,7 @@ import co.com.comercioelectronico.dominio.modelo.EstadoOrden;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 class ReglaPedidoTest {
 
@@ -16,17 +17,20 @@ class ReglaPedidoTest {
 
     @Test
     void debePermitirTransicionDePendienteAConfirmada() {
-        regla.validarTransicion(estado("PENDIENTE"), estado("CONFIRMADA"));
+        assertThatCode(() -> regla.validarTransicion(estado("PENDIENTE"), estado("CONFIRMADA")))
+                .doesNotThrowAnyException();
     }
 
     @Test
     void debePermitirCancelarPedidoPendiente() {
-        regla.validarTransicion(estado("PENDIENTE"), estado("CANCELADA"));
+        assertThatCode(() -> regla.validarTransicion(estado("PENDIENTE"), estado("CANCELADA")))
+                .doesNotThrowAnyException();
     }
 
     @Test
     void debePermitirTransicionDePreparacionACompletada() {
-        regla.validarTransicion(estado("EN_PREPARACION"), estado("COMPLETADA"));
+        assertThatCode(() -> regla.validarTransicion(estado("EN_PREPARACION"), estado("COMPLETADA")))
+                .doesNotThrowAnyException();
     }
 
     @Test

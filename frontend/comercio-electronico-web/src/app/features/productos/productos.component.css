@@ -155,3 +155,19 @@
     flex-wrap: wrap
   }
 }
+
+/* Accesibilidad: diálogo nativo y mensaje semántico */
+.product-detail-panel {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  border: 0;
+  color: #23334d;
+}
+.product-detail-backdrop {
+  overflow-y: auto;
+}
+output.crud-success {
+  display: flex;
+}

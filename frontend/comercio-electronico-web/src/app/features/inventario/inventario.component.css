@@ -69,7 +69,7 @@
   gap: 13px;
   padding: 13px 12px;
   border-radius: 9px;
-  color: #68778b;
+  color: #475569;
   text-decoration: none;
   font-size: 13px;
   font-weight: 600
@@ -103,7 +103,7 @@
   height: 24px;
   border-radius: 50%;
   background: #e4efff;
-  color: #3178c8;
+  color: #1e40af;
   margin-bottom: 12px
 }
 
@@ -177,7 +177,7 @@
   height: 34px;
   border-radius: 50%;
   background: #eaf2ff;
-  color: #2c70c3;
+  color: #1e40af;
   display: grid;
   place-items: center;
   font-weight: 700
@@ -358,7 +358,7 @@
 
 .movement-count {
   font-size: 11px;
-  color: #8190a2;
+  color: #475569;
   background: #f4f6f9;
   padding: 7px 10px;
   border-radius: 20px
@@ -376,7 +376,7 @@
 
 .movement-table th {
   background: #fbfcfd;
-  color: #98a3b1;
+  color: #52627a;
   font-size: 9px;
   letter-spacing: .7px;
   text-align: left;
@@ -395,18 +395,18 @@
   padding: 5px 9px;
   border-radius: 20px;
   background: #edf2f8;
-  color: #63748a;
+  color: #475569;
   font-weight: 700
 }
 
 .movement-in {
   background: #eaf7f1;
-  color: #23845e
+  color: #166534
 }
 
 .movement-out {
   background: #fff0ee;
-  color: #c05b50
+  color: #b42318
 }
 
 .empty-state, .inventory-state {
@@ -513,7 +513,7 @@
   width: 30px;
   height: 30px;
   font-size: 20px;
-  color: #68778b;
+  color: #475569;
   cursor: pointer
 }
 
@@ -620,4 +620,22 @@
   .adjustment-modal {
     padding: 19px
   }
+}
+
+/* Accesibilidad: contraste y diálogo nativo */
+.adjustment-modal {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  max-width: none;
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  border: 0;
+  color: #253247;
+}
+.modal-backdrop {
+  overflow-y: auto;
+}
+output.alert {
+  display: block;
 }
