@@ -1,0 +1,116 @@
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="sidebar-brand" routerLink="/dashboard"><span class="brand-mark">C</span><span>Comercio<span class="brand-light">Pro</span></span></a>
+    <div class="nav-caption">MENÚ PRINCIPAL</div>
+    <nav class="main-nav">
+      <a class="nav-link" routerLink="/dashboard"><span>▦</span> Resumen</a>
+      <a class="nav-link" routerLink="/productos"><span>▣</span> Productos</a>
+      <a class="nav-link" routerLink="/inventario"><span>▤</span> Inventario</a>
+      <a class="nav-link active" routerLink="/pedidos"><span>▧</span> Pedidos</a>
+      @if (auth.isAdministrator()) { <a class="nav-link" routerLink="/usuarios"><span>♙</span> Usuarios</a> }
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="help-card"><span class="help-icon">?</span><strong>¿Necesitas ayuda?</strong><p>Consulta la documentación de la plataforma.</p></div>
+      <button class="logout-button" (click)="logout()">↪ &nbsp; Cerrar sesión</button>
+    </div>
+  </aside>
+
+  <main class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb"><a routerLink="/dashboard">Principal</a><span>/</span><strong>Pedidos</strong></div>
+      <div class="topbar-user"><div class="avatar">{{ iniciales }}</div><div><strong>{{ auth.session()?.nombre }}</strong><small>{{ esAdmin ? 'Administrador' : 'Cliente' }}</small></div></div>
+    </header>
+
+    <section class="page-content orders-page">
+      <div class="orders-heading">
+        <div><span class="eyebrow">GESTIÓN COMERCIAL</span><h1>Pedidos</h1><p class="module-description">Crea pedidos y consulta su estado y detalle.</p></div>
+        @if (!esAdmin) { <button class="primary-button" type="button" (click)="abrirFormulario()">＋ Crear pedido</button> }
+      </div>
+
+      @if (mensaje) { <div class="success-message">{{ mensaje }}</div> }
+      @if (error) { <div class="error-message">{{ error }}</div> }
+
+      <section class="orders-card">
+        <div class="orders-toolbar"><div><h2>{{ esAdmin ? 'Todos los pedidos' : 'Mis pedidos' }}</h2><p>{{ pedidos.length }} pedidos registrados</p></div><button class="secondary-button" type="button" (click)="cargarPedidos()">↻ Actualizar</button></div>
+        @if (cargando) {
+          <div class="orders-state"><span class="loading-spinner"></span><strong>Cargando pedidos...</strong></div>
+        } @else if (!pedidos.length) {
+          <div class="orders-state"><span class="empty-icon">▧</span><strong>Aún no hay pedidos</strong><p>Cuando se registren pedidos aparecerán en este listado.</p></div>
+        } @else {
+          <div class="table-wrap"><table class="orders-table">
+            <thead><tr><th>PEDIDO</th><th>DESTINATARIO</th><th>FECHA</th><th>PRODUCTOS</th><th>TOTAL</th><th>ESTADO</th><th></th></tr></thead>
+            <tbody>@for (pedido of pedidos; track pedido.id) {
+              <tr>
+                <td><strong>{{ pedido.numero }}</strong><small>#{{ pedido.id }}</small></td>
+                <td>{{ pedido.destinatario }}<small>{{ pedido.ciudad }}, {{ pedido.departamento }}</small></td>
+                <td>{{ pedido.fechaCreacion | date:'dd/MM/yyyy HH:mm':'':'es-CO' }}</td>
+                <td>{{ pedido.detalles?.length ?? 0 }} líneas</td>
+                <td class="amount">{{ pedido.total | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</td>
+                <td><span class="state-pill" [attr.data-state]="pedido.estado">{{ etiquetaEstado(pedido.estado) }}</span></td>
+                <td><button class="detail-button" type="button" (click)="verDetalle(pedido)">Ver detalle</button></td>
+              </tr>
+            }</tbody>
+          </table></div>
+        }
+      </section>
+    </section>
+  </main>
+</div>
+
+@if (mostrarFormulario) {
+  <div class="modal-backdrop" (click)="cerrarFormulario()">
+    <section class="modal-panel order-form-modal" role="dialog" aria-modal="true" aria-labelledby="createOrderTitle" (click)="$event.stopPropagation()">
+      <header class="modal-header"><div><span class="eyebrow">NUEVO REGISTRO</span><h2 id="createOrderTitle">Crear pedido</h2></div><button class="close-button" type="button" (click)="cerrarFormulario()">×</button></header>
+      <form (ngSubmit)="crearPedido()">
+        <h3>Datos de entrega</h3>
+        <div class="form-grid">
+          <label>Destinatario *<input name="destinatario" [(ngModel)]="formulario.destinatario" required maxlength="180"></label>
+          <label>Teléfono<input name="telefono" [(ngModel)]="formulario.telefono" maxlength="30"></label>
+          <label class="wide">Dirección *<input name="direccion" [(ngModel)]="formulario.direccion" required maxlength="255"></label>
+          <label class="wide">Complemento<input name="complemento" [(ngModel)]="formulario.complemento" maxlength="255"></label>
+          <label>Ciudad *<input name="ciudad" [(ngModel)]="formulario.ciudad" required maxlength="100"></label>
+          <label>Departamento *<input name="departamento" [(ngModel)]="formulario.departamento" required maxlength="100"></label>
+          <label>Código postal<input name="codigoPostal" [(ngModel)]="formulario.codigoPostal" maxlength="20"></label>
+          <label>País<input name="pais" [(ngModel)]="formulario.pais" maxlength="80" required></label>
+        </div>
+        <h3>Productos del pedido</h3>
+        <div class="add-product-row">
+          <input aria-label="Buscar producto" name="textoBusqueda" [(ngModel)]="textoBusqueda" placeholder="Filtrar por nombre o SKU">
+          <select aria-label="Producto" name="productoId" [(ngModel)]="productoId"><option [ngValue]="null">Selecciona producto</option>@for (p of productosFiltrados; track p.id) { <option [ngValue]="p.id">{{ p.nombre }} · {{ p.sku }} · {{ p.precioVenta | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</option> }</select>
+          <input aria-label="Cantidad" name="cantidad" type="number" min="1" step="1" [(ngModel)]="cantidad">
+          <button class="secondary-button" type="button" (click)="agregarProducto()">Agregar</button>
+        </div>
+        @if (lineas.length) {
+          <div class="line-items">@for (linea of lineas; track linea.productoId) {
+            <div class="line-item"><div><strong>{{ linea.nombre }}</strong><small>{{ linea.cantidad }} × {{ linea.precio | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</small></div><strong>{{ linea.cantidad * linea.precio | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong><button type="button" class="remove-line" (click)="quitarLinea(linea.productoId)">×</button></div>
+          }</div>
+          <div class="subtotal-preview"><span>Subtotal estimado</span><strong>{{ subtotalEstimado | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div>
+        } @else { <p class="hint">Agrega uno o más productos. El backend verificará las existencias y calculará los descuentos aplicables.</p> }
+        @if (error) { <div class="error-message">{{ error }}</div> }
+        <footer class="modal-actions"><button type="button" class="secondary-button" (click)="cerrarFormulario()">Cancelar</button><button type="submit" class="primary-button" [disabled]="guardando || !lineas.length">{{ guardando ? 'Creando...' : 'Crear pedido' }}</button></footer>
+      </form>
+    </section>
+  </div>
+}
+
+@if (seleccionado) {
+  <div class="modal-backdrop" (click)="cerrarDetalle()">
+    <section class="modal-panel detail-modal" role="dialog" aria-modal="true" aria-labelledby="orderDetailTitle" (click)="$event.stopPropagation()">
+      <header class="modal-header"><div><span class="eyebrow">DETALLE DEL PEDIDO</span><h2 id="orderDetailTitle">{{ seleccionado.numero }}</h2></div><button class="close-button" type="button" (click)="cerrarDetalle()">×</button></header>
+      <div class="detail-summary"><span class="state-pill" [attr.data-state]="seleccionado.estado">{{ etiquetaEstado(seleccionado.estado) }}</span><strong>{{ seleccionado.total | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div>
+      <div class="delivery-info"><div><small>DESTINATARIO</small><strong>{{ seleccionado.destinatario }}</strong></div><div><small>DIRECCIÓN</small><strong>{{ seleccionado.direccion }}, {{ seleccionado.ciudad }}, {{ seleccionado.departamento }}</strong></div><div><small>FECHA</small><strong>{{ seleccionado.fechaCreacion | date:'dd/MM/yyyy HH:mm':'':'es-CO' }}</strong></div></div>
+      <h3>Productos</h3>
+      <div class="detail-lines">@for (d of seleccionado.detalles; track d.id) {
+        <div class="line-item"><div><strong>{{ d.nombre }}</strong><small>{{ d.sku }} · {{ d.cantidad }} × {{ d.precioUnitario | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</small></div><strong>{{ d.total | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div>
+      }</div>
+      <div class="totals"><div><span>Subtotal</span><strong>{{ seleccionado.subtotal | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div><div><span>Descuentos</span><strong>− {{ seleccionado.descuentoTotal | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div><div class="grand-total"><span>Total</span><strong>{{ seleccionado.total | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div></div>
+      <footer class="modal-actions workflow-actions">
+        @if (puedeConfirmar(seleccionado)) { <button class="primary-button" type="button" [disabled]="guardando" (click)="ejecutarAccion(seleccionado, 'confirmar')">Confirmar pedido</button> }
+        @if (puedePreparar(seleccionado)) { <button class="primary-button" type="button" [disabled]="guardando" (click)="ejecutarAccion(seleccionado, 'preparar')">Iniciar preparación</button> }
+        @if (puedeCompletar(seleccionado)) { <button class="primary-button" type="button" [disabled]="guardando" (click)="ejecutarAccion(seleccionado, 'completar')">Marcar completado</button> }
+        @if (puedeCancelar(seleccionado)) { <button class="danger-button" type="button" [disabled]="guardando" (click)="ejecutarAccion(seleccionado, 'cancelar')">Cancelar pedido</button> }
+        <button class="secondary-button" type="button" (click)="cerrarDetalle()">Cerrar</button>
+      </footer>
+    </section>
+  </div>
+}
