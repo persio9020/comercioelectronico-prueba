@@ -407,3 +407,118 @@
     padding: 18px;
   }
 }
+
+
+/* Vista previa informativa de descuentos */
+.discount-preview {
+  margin-top: 18px;
+  padding: 17px;
+  border: 1px solid #e3eaf4;
+  border-radius: 12px;
+  background: #f9fbfe;
+}
+.discount-preview-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.discount-preview-heading h3 {
+  margin: 5px 0 0;
+  color: #263a5b;
+  font-size: 15px;
+}
+.discount-note {
+  color: #718096;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.discount-scenarios {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.discount-scenario {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e4eaf2;
+  border-radius: 10px;
+  background: #fff;
+}
+.scenario-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #34445e;
+  font-size: 12px;
+}
+.discount-tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #e8f1ff;
+  color: #2456a6;
+  font-size: 13px;
+  font-weight: 800;
+}
+.random-tag {
+  background: #f0eaff;
+  color: #6842a4;
+}
+.discount-scenario p {
+  min-height: 42px;
+  color: #718096;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.scenario-value {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid #edf0f5;
+  color: #718096;
+  font-size: 11px;
+}
+.scenario-value strong {
+  color: #167344;
+  font-size: 14px;
+}
+.scenario-total {
+  color: #53647d;
+  font-size: 11px;
+}
+.scenario-total strong {
+  color: #263a5b;
+}
+.frequent-hint {
+  margin-top: 10px;
+  padding: 9px;
+  border-radius: 7px;
+  background: #f6f3ff;
+  color: #68528f;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.discount-disclaimer {
+  margin: 12px 0 0;
+  color: #7d899a;
+  font-size: 10px;
+  line-height: 1.55;
+}
+@media (max-width: 700px) {
+  .discount-scenarios {
+    grid-template-columns: 1fr;
+  }
+  .discount-scenario p {
+    min-height: 0;
+  }
+  .discount-preview-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

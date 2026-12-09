@@ -85,7 +85,47 @@
             <div class="line-item"><div><strong>{{ linea.nombre }}</strong><small>{{ linea.cantidad }} × {{ linea.precio | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</small></div><strong>{{ linea.cantidad * linea.precio | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong><button type="button" class="remove-line" (click)="quitarLinea(linea.productoId)">×</button></div>
           }</div>
           <div class="subtotal-preview"><span>Subtotal estimado</span><strong>{{ subtotalEstimado | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div>
-        } @else { <p class="hint">Agrega uno o más productos. El backend verificará las existencias y calculará los descuentos aplicables.</p> }
+
+          <section class="discount-preview" aria-labelledby="discountPreviewTitle">
+            <div class="discount-preview-heading">
+              <div>
+                <span class="eyebrow">BENEFICIOS DISPONIBLES</span>
+                <h3 id="discountPreviewTitle">Descuentos que podrías recibir</h3>
+              </div>
+              <span class="discount-note">Valores estimados</span>
+            </div>
+
+            <div class="discount-scenarios">
+              <article class="discount-scenario">
+                <div class="scenario-title"><span class="discount-tag">10 %</span><strong>Descuento promocional</strong></div>
+                <p>Aplica si el pedido se registra dentro del periodo promocional configurado.</p>
+                <div class="scenario-value">
+                  <span>Ahorrarías</span>
+                  <strong>{{ descuentoPromocionalEstimado | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong>
+                </div>
+                <div class="scenario-total">Total estimado: <strong>{{ totalPromocionalEstimado | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div>
+                <div class="frequent-hint">Si además eres cliente frecuente, podrías obtener un 5 % adicional sobre este saldo: {{ descuentoFrecuenteSobrePromocion | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}. Total estimado: {{ totalConPromocionYFrecuente | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}.</div>
+              </article>
+
+              <article class="discount-scenario random-scenario">
+                <div class="scenario-title"><span class="discount-tag random-tag">50 %</span><strong>Pedido aleatorio</strong></div>
+                <p>El sistema selecciona aleatoriamente el 50 % de los pedidos elegibles durante el periodo promocional.</p>
+                <div class="scenario-value">
+                  <span>Ahorrarías</span>
+                  <strong>{{ descuentoAleatorioEstimado | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong>
+                </div>
+                <div class="scenario-total">Total estimado: <strong>{{ totalAleatorioEstimado | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}</strong></div>
+                <div class="frequent-hint">Si además eres cliente frecuente, podrías obtener un 5 % adicional sobre este saldo: {{ descuentoFrecuenteSobreAleatorio | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}. Total estimado: {{ totalConAleatorioYFrecuente | currency:'COP':'symbol-narrow':'1.0-0':'es-CO' }}.</div>
+              </article>
+            </div>
+
+            <p class="discount-disclaimer">
+              El 10 % y el 50 % son excluyentes. El descuento aleatorio tiene una probabilidad del 50 %.
+              El 5 % adicional depende de que cumplas el mínimo de pedidos completados.
+              Estos valores son orientativos: el descuento definitivo y el total se calculan en el servidor al registrar el pedido.
+            </p>
+          </section>
+        } @else { <p class="hint">Agrega uno o más productos para consultar el subtotal y los escenarios de descuento disponibles.</p> }
         @if (error) { <div class="error-message">{{ error }}</div> }
         <footer class="modal-actions"><button type="button" class="secondary-button" (click)="cerrarFormulario()">Cancelar</button><button type="submit" class="primary-button" [disabled]="guardando || !lineas.length">{{ guardando ? 'Creando...' : 'Crear pedido' }}</button></footer>
       </form>

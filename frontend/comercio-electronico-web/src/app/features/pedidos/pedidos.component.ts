@@ -150,6 +150,47 @@ export class PedidosComponent implements OnInit {
     return this.lineas.reduce((s, l) => s + l.precio * l.cantidad, 0);
   }
 
+  /**
+   * Escenarios informativos: el backend decide el descuento real al registrar
+   * el pedido. El 10 % y el 50 % son descuentos principales excluyentes.
+   * El 5 % frecuente se calcula sobre el saldo después del descuento principal.
+   */
+  get descuentoPromocionalEstimado(): number {
+    return this.redondear(this.subtotalEstimado * 0.10);
+  }
+
+  get totalPromocionalEstimado(): number {
+    return this.subtotalEstimado - this.descuentoPromocionalEstimado;
+  }
+
+  get descuentoAleatorioEstimado(): number {
+    return this.redondear(this.subtotalEstimado * 0.50);
+  }
+
+  get totalAleatorioEstimado(): number {
+    return this.subtotalEstimado - this.descuentoAleatorioEstimado;
+  }
+
+  get descuentoFrecuenteSobrePromocion(): number {
+    return this.redondear(this.totalPromocionalEstimado * 0.05);
+  }
+
+  get totalConPromocionYFrecuente(): number {
+    return this.totalPromocionalEstimado - this.descuentoFrecuenteSobrePromocion;
+  }
+
+  get descuentoFrecuenteSobreAleatorio(): number {
+    return this.redondear(this.totalAleatorioEstimado * 0.05);
+  }
+
+  get totalConAleatorioYFrecuente(): number {
+    return this.totalAleatorioEstimado - this.descuentoFrecuenteSobreAleatorio;
+  }
+
+  private redondear(valor: number): number {
+    return Math.round((valor + Number.EPSILON) * 100) / 100;
+  }
+
   crearPedido(): void {
     if (!this.lineas.length) {
       this.error = 'Agrega al menos un producto al pedido.';
@@ -166,7 +207,22 @@ export class PedidosComponent implements OnInit {
       next: (pedido) => {
         this.guardando = false;
         this.mostrarFormulario = false;
-        this.mensaje = `El pedido ${pedido.numero} fue creado correctamente. Se reservaron las existencias.`;
+        const formatoCOP = (valor: number) =>
+          valor.toLocaleString('es-CO', {
+            style: 'currency',
+            currency: 'COP',
+            maximumFractionDigits: 0,
+          });
+        const porcentajeAplicado = pedido.subtotal > 0
+          ? (pedido.descuentoTotal / pedido.subtotal) * 100
+          : 0;
+        const porcentajeTexto = new Intl.NumberFormat('es-CO', {
+          maximumFractionDigits: 2,
+        }).format(porcentajeAplicado);
+
+        this.mensaje = pedido.descuentoTotal > 0
+          ? `Pedido ${pedido.numero} creado correctamente. Descuento aplicado: ${porcentajeTexto}% (${formatoCOP(pedido.descuentoTotal)}). Total: ${formatoCOP(pedido.total)}. Se reservaron las existencias.`
+          : `Pedido ${pedido.numero} creado correctamente. En esta compra no se aplicó descuento. Total: ${formatoCOP(pedido.total)}. Se reservaron las existencias.`;
         this.cargarPedidos();
         this.cdr.markForCheck();
       },
