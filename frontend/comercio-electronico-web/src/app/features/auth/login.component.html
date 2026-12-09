@@ -1,0 +1,30 @@
+<main class="login-page">
+      <section class="login-showcase">
+        <div class="showcase-brand"><span class="brand-mark">C</span><span>Comercio<span class="brand-light">Pro</span></span></div>
+        <div class="showcase-copy">
+          <span class="eyebrow">PLATAFORMA DE GESTIÓN COMERCIAL</span>
+          <h1>Todo tu negocio,<br><em>en un solo lugar.</em></h1>
+          <p>Administra productos, inventario, pedidos y clientes desde una experiencia simple y segura.</p>
+          <div class="showcase-points"><span>✓ Control centralizado</span><span>✓ Inventario actualizado</span><span>✓ Pedidos bajo control</span></div>
+        </div>
+        <div class="showcase-footer">GESTIÓN INTELIGENTE · COMERCIO ELECTRÓNICO</div>
+      </section>
+      <section class="login-panel">
+        <div class="login-card">
+          <div class="mobile-brand"><span class="brand-mark">C</span><strong>ComercioPro</strong></div>
+          <div class="login-heading"><span class="eyebrow">BIENVENIDO DE NUEVO</span><h2>Iniciar sesión</h2><p>Ingresa tus credenciales para continuar.</p></div>
+          <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <label for="email">Correo electrónico</label>
+            <div class="input-wrap"><span class="field-icon">✉</span><input id="email" type="email" formControlName="correoElectronico" placeholder="nombre@empresa.com" autocomplete="username"></div>
+            @if (form.controls.correoElectronico.touched && form.controls.correoElectronico.invalid) { <small class="field-error">Ingresa un correo electrónico válido.</small> }
+            <label for="password">Contraseña</label>
+            <div class="input-wrap"><span class="field-icon">⌑</span><input id="password" [type]="showPassword() ? 'text' : 'password'" formControlName="contrasena" placeholder="Tu contraseña" autocomplete="current-password"><button class="password-toggle" type="button" (click)="showPassword.set(!showPassword())">{{ showPassword() ? 'Ocultar' : 'Ver' }}</button></div>
+            @if (form.controls.contrasena.touched && form.controls.contrasena.invalid) { <small class="field-error">La contraseña es obligatoria.</small> }
+            @if (error()) { <div class="login-error" role="alert">{{ error() }}</div> }
+            <button class="submit-button" type="submit" [disabled]="loading()">{{ loading() ? 'Ingresando…' : 'Ingresar a mi cuenta' }} <span>→</span></button>
+          </form>
+          <div class="login-security"><span>▣</span> Conexión protegida mediante autenticación segura.</div>
+        </div>
+        <footer class="login-copyright">© 2026 ComercioPro. Todos los derechos reservados.</footer>
+      </section>
+    </main>
