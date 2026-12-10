@@ -660,9 +660,38 @@ ON DUPLICATE KEY UPDATE valor = nuevo.valor, descripcion = nuevo.descripcion, ti
 -- 12. La restricción de un único carrito activo por usuario se implementa
 --     mediante usuario_activo_id generado e índice UNIQUE.
 -- ============================================================
+-- ============================================================
+-- 12. USUARIO ADMINISTRADOR DE PRUEBA
+-- Correo: admin@comerciopro.com
+-- Clave inicial: Admin1234
+-- La contraseña se almacena con BCrypt (factor de costo 12).
+-- Cambiar esta clave antes de utilizar el sistema en un entorno real.
+-- ============================================================
+
+INSERT INTO usuarios (
+    nombres,
+    apellidos,
+    correo_electronico,
+    contrasena_hash,
+    id_estado_usuario
+)
+SELECT
+    'Administrador',
+    'ComercioPro',
+    'admin@comerciopro.com',
+    '$2a$12$j0A3oQAFX43w9XEZHoNxrOoJjsq1.5as3wR2FaIlipuywUMn4a3xu',
+    eu.id_estado_usuario
+FROM estados_usuarios eu
+WHERE eu.codigo = 'ACTIVO'
+ON DUPLICATE KEY UPDATE
+    nombres = 'Administrador',
+    apellidos = 'ComercioPro',
+    contrasena_hash = '$2a$12$j0A3oQAFX43w9XEZHoNxrOoJjsq1.5as3wR2FaIlipuywUMn4a3xu',
+    id_estado_usuario = (SELECT id_estado_usuario FROM estados_usuarios WHERE codigo = 'ACTIVO' LIMIT 1);
+
 INSERT INTO usuarios_roles (id_usuario, id_rol)
 SELECT u.id_usuario, r.id_rol
 FROM usuarios u
-         JOIN roles r ON r.nombre = 'ADMINISTRADOR'
-WHERE u.correo_electronico = 'admin@tu-dominio.com'
-    ON DUPLICATE KEY UPDATE id_rol = VALUES(id_rol);
+JOIN roles r ON r.nombre = 'ADMINISTRADOR'
+WHERE u.correo_electronico = 'admin@comerciopro.com'
+ON DUPLICATE KEY UPDATE id_rol = VALUES(id_rol);

@@ -128,10 +128,19 @@ Angular inicia en `http://localhost:4200`. El proxy definido en `proxy.conf.json
 
 1. Verifica que MySQL, backend y frontend estén en ejecución.
 2. Abre `http://localhost:4200` en el navegador.
-3. Inicia sesión con un usuario registrado.
-4. Para acceder a las opciones administrativas (por ejemplo, gestión y reportes), el usuario debe tener el rol `ADMINISTRADOR`.
+3. Ingresa con el usuario administrador de prueba creado por el script SQL:
 
-El script SQL inserta los roles y catálogos iniciales, pero no crea una cuenta de administrador con contraseña. Registra primero el usuario y asígnale el rol `ADMINISTRADOR` en la tabla `usuarios_roles`, relacionando su `id_usuario` con el `id_rol` correspondiente en `roles`.
+   | Dato | Credencial |
+   |---|---|
+   | Correo | `admin@comerciopro.com` |
+   | Contraseña | `Admin1234` |
+   | Rol | `ADMINISTRADOR` |
+
+   Esta cuenta permite probar las opciones administrativas, como la gestión de productos, inventario, usuarios y reportes. El script almacena la contraseña mediante BCrypt; no guarda la clave en texto plano.
+
+4. Para probar el flujo de cliente, registra otro usuario desde la opción de registro de la aplicación. Los usuarios registrados desde el formulario reciben el rol `CLIENTE`.
+
+**Importante:** las credenciales anteriores son únicamente para pruebas y demostración. Cámbialas o elimina esta cuenta antes de desplegar el sistema en un entorno real. Si ejecutas nuevamente el script SQL, la cuenta de prueba se actualiza con estas credenciales iniciales.
 
 ## 6. Ejecutar pruebas
 
